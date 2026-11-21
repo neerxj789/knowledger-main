@@ -1,25 +1,30 @@
 import { useState } from 'react';
+import { AppLanguage } from '../types';
+import { TRANSLATIONS } from '../i18n/translations';
 import { Icon } from './Icon';
 
 interface BulkActionBarProps {
   selectedCount: number;
+  language: AppLanguage;
   isArchivedView?: boolean;
   onDelete: () => void;
   onArchive: () => void;
   onAddTag: (tag: string) => void;
-  onExport: () => void;
+  onExportZip: () => void;
   onDeselectAll: () => void;
 }
 
 export function BulkActionBar({
   selectedCount,
+  language,
   isArchivedView = false,
   onDelete,
   onArchive,
   onAddTag,
-  onExport,
+  onExportZip,
   onDeselectAll
 }: BulkActionBarProps) {
+  const t = TRANSLATIONS[language] || TRANSLATIONS.en;
   const [showTagPrompt, setShowTagPrompt] = useState(false);
   const [tagInput, setTagInput] = useState('');
 
@@ -42,23 +47,23 @@ export function BulkActionBar({
         bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))',
         transform: 'translateX(-50%)',
         zIndex: 70,
-        background: 'var(--ink)',
-        color: 'var(--bg)',
+        background: 'var(--pastel-yellow)',
+        color: 'var(--ink)',
         borderRadius: 12,
         padding: '8px 14px',
         display: 'flex',
         alignItems: 'center',
         gap: 10,
-        boxShadow: 'var(--shadow-lg)',
+        border: '2px solid var(--ink-border)',
         maxWidth: '94vw',
         animation: 'pop 0.18s ease'
       }}
     >
-      <div style={{ fontSize: 13, fontWeight: 600, paddingRight: 4, whiteSpace: 'nowrap' }}>
-        {selectedCount} selected
+      <div style={{ fontSize: 13, fontWeight: 700, paddingRight: 4, whiteSpace: 'nowrap' }}>
+        {selectedCount} {t.selectedCount}
       </div>
 
-      <div style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.2)' }} />
+      <div style={{ width: 2, height: 18, background: 'var(--ink-border)', opacity: 0.25 }} />
 
       <button
         type="button"
@@ -68,16 +73,16 @@ export function BulkActionBar({
           alignItems: 'center',
           gap: 5,
           padding: '6px 10px',
-          borderRadius: 6,
+          borderRadius: 7,
           fontSize: 13,
-          fontWeight: 500,
-          color: 'var(--bg)'
+          fontWeight: 600,
+          color: 'var(--ink)'
         }}
-        className="hover:bg-white/10"
+        className="hover:bg-black/10"
       >
         <Icon name="archive" size={14} />
-        <span style={{ display: 'none' }} className="sm:inline">
-          {isArchivedView ? 'Restore' : 'Archive'}
+        <span className="hidden sm:inline">
+          {isArchivedView ? t.restore : t.archive}
         </span>
       </button>
 
@@ -89,15 +94,15 @@ export function BulkActionBar({
           alignItems: 'center',
           gap: 5,
           padding: '6px 10px',
-          borderRadius: 6,
+          borderRadius: 7,
           fontSize: 13,
-          fontWeight: 500,
-          color: '#f87171'
+          fontWeight: 700,
+          color: '#dc2626'
         }}
-        className="hover:bg-white/10"
+        className="hover:bg-black/10"
       >
         <Icon name="trash" size={14} />
-        <span style={{ display: 'none' }} className="sm:inline">Delete</span>
+        <span className="hidden sm:inline">{t.delete}</span>
       </button>
 
       {showTagPrompt ? (
@@ -110,15 +115,15 @@ export function BulkActionBar({
               if (e.key === 'Enter') handleTagSubmit();
               if (e.key === 'Escape') setShowTagPrompt(false);
             }}
-            placeholder="Tag name…"
+            placeholder={t.tag}
             autoFocus
             style={{
               padding: '4px 8px',
               fontSize: 12,
               borderRadius: 6,
-              border: 'none',
-              background: 'rgba(255,255,255,0.15)',
-              color: 'var(--bg)',
+              border: '1.75px solid var(--ink-border)',
+              background: 'var(--surface)',
+              color: 'var(--ink)',
               outline: 'none',
               width: 90
             }}
@@ -126,9 +131,9 @@ export function BulkActionBar({
           <button
             type="button"
             onClick={handleTagSubmit}
-            style={{ color: 'var(--bg)', padding: '4px 6px', fontSize: 12 }}
+            style={{ color: 'var(--accent)', padding: '4px 6px', fontSize: 12, fontWeight: 700 }}
           >
-            Add
+            {t.addTag}
           </button>
         </div>
       ) : (
@@ -140,51 +145,52 @@ export function BulkActionBar({
             alignItems: 'center',
             gap: 5,
             padding: '6px 10px',
-            borderRadius: 6,
+            borderRadius: 7,
             fontSize: 13,
-            fontWeight: 500,
-            color: 'var(--bg)'
+            fontWeight: 600,
+            color: 'var(--ink)'
           }}
-          className="hover:bg-white/10"
+          className="hover:bg-black/10"
         >
           <Icon name="tags" size={14} />
-          <span style={{ display: 'none' }} className="sm:inline">Tag</span>
+          <span className="hidden sm:inline">{t.tag}</span>
         </button>
       )}
 
       <button
         type="button"
-        onClick={onExport}
+        onClick={onExportZip}
+        title={t.exportZipBtn}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
           gap: 5,
           padding: '6px 10px',
-          borderRadius: 6,
+          borderRadius: 7,
           fontSize: 13,
-          fontWeight: 500,
-          color: 'var(--bg)'
+          fontWeight: 600,
+          color: 'var(--ink)'
         }}
-        className="hover:bg-white/10"
+        className="hover:bg-black/10"
       >
         <Icon name="download" size={14} />
-        <span style={{ display: 'none' }} className="sm:inline">Export</span>
+        <span className="hidden sm:inline">{t.exportZipBtn}</span>
       </button>
 
-      <div style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.2)' }} />
+      <div style={{ width: 2, height: 18, background: 'var(--ink-border)', opacity: 0.25 }} />
 
       <button
         type="button"
         onClick={onDeselectAll}
-        aria-label="Cancel multi-select"
+        aria-label={t.deselectAll}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
           padding: '6px 8px',
-          borderRadius: 6,
-          color: 'var(--mute)'
+          borderRadius: 7,
+          color: 'var(--ink)'
         }}
-        className="hover:text-white hover:bg-white/10"
+        className="hover:bg-black/10"
       >
         <Icon name="x" size={15} />
       </button>

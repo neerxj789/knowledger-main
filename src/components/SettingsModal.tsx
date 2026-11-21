@@ -9,7 +9,6 @@ interface SettingsModalProps {
   onSelectLanguage: (lang: AppLanguage) => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
-  onOpenOnboarding: () => void;
   fontSize: 'standard' | 'comfort' | 'large';
   onSelectFontSize: (size: 'standard' | 'comfort' | 'large') => void;
 }
@@ -21,12 +20,11 @@ export function SettingsModal({
   onSelectLanguage,
   theme,
   onToggleTheme,
-  onOpenOnboarding,
   fontSize,
   onSelectFontSize
 }: SettingsModalProps) {
   if (!isOpen) return null;
-  const t = TRANSLATIONS[language];
+  const t = TRANSLATIONS[language] || TRANSLATIONS.en;
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -35,37 +33,61 @@ export function SettingsModal({
         onClick={(e) => e.stopPropagation()}
         style={{ maxWidth: 440 }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 20
+          }}
+        >
           <h2 style={{ fontSize: 20, margin: 0 }}>{t.settings}</h2>
-          <button type="button" className="btn ghost" onClick={onClose} aria-label="Close settings">
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={onClose}
+            aria-label={t.cancel}
+          >
             <Icon name="x" size={16} />
           </button>
         </div>
 
-        {/* UI Languages */}
+        {/* UI Languages Dropdown */}
         <div style={{ marginBottom: 20 }}>
-          <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
+          <label
+            htmlFor="settings-language-select"
+            style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 8 }}
+          >
             {t.languages}
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+          <select
+            id="settings-language-select"
+            value={language}
+            onChange={(e) => onSelectLanguage(e.target.value as AppLanguage)}
+            style={{
+              width: '100%',
+              padding: '9px 12px',
+              borderRadius: 9,
+              border: '2px solid var(--ink-border)',
+              background: 'var(--bg)',
+              color: 'var(--ink)',
+              fontSize: 14,
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+          >
             {LANGUAGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.code}
-                type="button"
-                className={`btn ${language === opt.code ? 'pri' : 'ghost'}`}
-                onClick={() => onSelectLanguage(opt.code)}
-                style={{ justifyContent: 'center', fontSize: 13, padding: '6px' }}
-              >
-                {opt.native}
-              </button>
+              <option key={opt.code} value={opt.code}>
+                {opt.native} — {opt.label}
+              </option>
             ))}
-          </div>
+          </select>
         </div>
 
         {/* Appearance & Theme */}
         <div style={{ marginBottom: 20 }}>
           <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-            Appearance
+            {t.appearance}
           </label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button
@@ -94,16 +116,16 @@ export function SettingsModal({
         </div>
 
         {/* Reading Font Size */}
-        <div style={{ marginBottom: 24 }}>
+        <div>
           <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-            Prose & Reader Size
+            {t.proseSize}
           </label>
           <div style={{ display: 'flex', gap: 6 }}>
             {(
               [
-                ['standard', 'Default (16px)'],
-                ['comfort', 'Comfort (18px)'],
-                ['large', 'Large (20px)']
+                ['standard', t.sizeStandard],
+                ['comfort', t.sizeComfort],
+                ['large', t.sizeLarge]
               ] as const
             ).map(([sz, label]) => (
               <button
@@ -111,28 +133,12 @@ export function SettingsModal({
                 type="button"
                 className={`btn ${fontSize === sz ? 'pri' : 'ghost'}`}
                 onClick={() => onSelectFontSize(sz)}
-                style={{ flex: 1, justifyContent: 'center', fontSize: 12, padding: '6px' }}
+                style={{ flex: 1, justifyContent: 'center', fontSize: 12, padding: '7px 6px' }}
               >
                 {label}
               </button>
             ))}
           </div>
-        </div>
-
-        {/* Onboarding Tour Link */}
-        <div style={{ borderTop: '1px solid var(--line)', paddingTop: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 13, color: 'var(--mute)' }}>Need a refresher?</span>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => {
-              onClose();
-              onOpenOnboarding();
-            }}
-          >
-            <Icon name="sparkles" size={14} />
-            <span>{t.onboarding}</span>
-          </button>
         </div>
       </div>
     </div>

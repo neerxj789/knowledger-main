@@ -1,29 +1,39 @@
 import { Article, Note, ScrapItem } from '../types';
 
 export const DEFAULT_ARTICLE: Article = {
-  id: 'commonplace-book',
-  title: 'Commonplace book',
-  url: 'https://en.wikipedia.org/wiki/Commonplace_book',
+  id: 'Note-taking',
+  title: 'Note-taking',
+  url: 'https://en.wikipedia.org/wiki/Note-taking',
+  thumbnail:
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/A_student_taking_notes.jpg/640px-A_student_taking_notes.jpg',
   paras: [
-    'A commonplace book is a way to compile knowledge, usually by writing information into a notebook. Such books are essentially scrapbooks filled with items of every kind: recipes, quotes, letters, poems, tables of weights and measures, proverbs, prayers and legal formulas.',
-    'Commonplaces are used by readers, writers, students and scholars as an aid for remembering useful concepts or facts they have learned. Each one is organised under headings so that an entry can be found again when it is needed.',
-    'In early modern Europe, students were taught to keep such books as part of their education. The practice shaped how people read: with a pen in hand, looking for passages worth copying and sorting them by theme.',
-    'Writers later adapted the method with indexes and cross-references, so that a single idea could be traced across many entries and many years. The commonplace book became a lifelong companion for thinking on paper.'
+    'Note-taking is the practice of recording information from different sources and platforms. By taking notes, the writer records the essence of the information, freeing their mind from having to recall everything.',
+    'Notes are commonly drawn from a transient source, such as discussions, lectures, or online articles. People take notes to organize, synthesize, and structure their thoughts for writing, studying, and project planning.',
+    'Modern digital note-taking allows writers to connect disparate ideas, organize thoughts into clear headings and tables, and build a lasting personal knowledge base with citations and visual sketches.'
   ]
 };
 
 export const ARTICLES: Article[] = [DEFAULT_ARTICLE];
 
-// "no mock data except one welcom note"
 export const NOTES0: Note[] = [
   {
     id: 1,
-    title: 'Welcome to Knowledger',
-    type: 'Claim',
-    tags: ['getting-started', 'commonplace', 'method'],
-    body: 'A commonplace book is a lifelong companion for thinking on paper. When reading articles in the Research Browser, select any phrase or sentence to highlight or save it as evidence. You can then transform your scraps into structured claims, arguments, or questions.\n\nTip: Hold and press any note card in the list to trigger multi-selection, where you can bulk archive, delete, or export entries.',
+    title: 'What is Knowledger? (Getting Started)',
+    type: 'Idea',
+    tags: ['welcome', 'guide', 'features'],
+    body: `<p><strong>What is Knowledger?</strong> Knowledger is a quiet workspace where you can research and write side by side—everything saved privately on your device.</p><p>Try out these interactive steps to explore your workspace:</p><div class="todo-item"><input type="checkbox" /><span><strong>Click to type:</strong> Tap or click anywhere in a note to write freely, or highlight text to reveal the icon toolbar for formatting, colors, and instant translation.</span></div><div class="todo-item"><input type="checkbox" /><span><strong>Rich formatting:</strong> Use headings, bold, italics, blockquotes, links, and highlights from the toolbar.</span></div><div class="todo-item"><input type="checkbox" /><span><strong>Insert tables &amp; tasks:</strong> Add tables with one-click row and column controls, plus interactive checkboxes.</span></div><div class="todo-item"><input type="checkbox" /><span><strong>Upload photos &amp; scribbles:</strong> Upload real images from your device or draw sketches on the ink canvas.</span></div><div class="todo-item"><input type="checkbox" /><span><strong>Unified Research Pane:</strong> Search Wikipedia, OpenAlex academic papers, and the Internet Archive beside your notes, and clip quotes straight into your writing.</span></div><div class="todo-item"><input type="checkbox" /><span><strong>Export anytime:</strong> Use the menu (⋮) to save as DOCX, DOC, PDF, Markdown, or HTML—or back up your entire library as a ZIP (TXT + DOCX) in Account.</span></div>`,
     q: [],
-    ev: [],
+    ev: [
+      {
+        id: 101,
+        type: 'evidence',
+        text: 'Note-taking is the practice of recording information from different sources to help organize and synthesize thoughts for writing, learning, and projects.',
+        at: Date.now() - 36e5,
+        rev: false,
+        sourceTitle: 'Note-taking',
+        sourceUrl: 'https://en.wikipedia.org/wiki/Note-taking'
+      }
+    ],
     archived: false,
     createdAt: Date.now() - 36e5,
     updatedAt: Date.now()

@@ -1,6 +1,6 @@
 {
   "name": "Knowledger",
-  "description": "An elegant commonplace notebook and research companion for capturing, highlighting, and synthesizing knowledge.",
+  "description": "An elegant research notepad and knowledge workspace for capturing ideas, organizing notes, and synthesizing insights.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

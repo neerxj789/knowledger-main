@@ -1,5 +1,6 @@
 export interface ScrapItem {
   id: number;
+  noteId?: number;
   type: 'highlight' | 'evidence';
   text: string;
   at: number;
@@ -23,12 +24,32 @@ export interface Note {
   updatedAt?: number;
 }
 
+export interface ArticleImage {
+  url: string;
+  caption?: string;
+}
+
+export interface ArticleSection {
+  id: string;
+  title: string;
+  level: number;
+  html: string;
+}
+
+export type ResearchSource = 'wikipedia' | 'archive' | 'openalex';
+
 export interface Article {
   id: string;
   title: string;
   url: string;
+  source?: ResearchSource;
+  subtitle?: string;
   paras: string[];
   snippet?: string;
+  thumbnail?: string;
+  images?: ArticleImage[];
+  infoboxHtml?: string;
+  sections?: ArticleSection[];
 }
 
 export interface SelectionState {
@@ -43,11 +64,26 @@ export interface ToastState {
   openS?: () => void;
 }
 
-export type AppLanguage = 'en' | 'es' | 'fr' | 'de' | 'it' | 'ja';
+export type AppLanguage =
+  | 'en'
+  | 'hi'
+  | 'es'
+  | 'fr'
+  | 'de'
+  | 'it'
+  | 'pt'
+  | 'ja'
+  | 'ko'
+  | 'zh'
+  | 'ar'
+  | 'ru';
 
 export interface UserProfile {
   name: string;
   email: string;
-  title: string;
+  profession: string;
+  title?: string;
+  avatarUrl?: string;
   joinedDate: string;
+  themePreference?: 'light' | 'dark';
 }
