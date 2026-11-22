@@ -28,7 +28,6 @@ import { ResearchBrowser } from './components/ResearchBrowser';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { LandingPage } from './components/LandingPage';
 import { AccountView } from './components/AccountView';
-import { SettingsModal } from './components/SettingsModal';
 import { BulkActionBar } from './components/BulkActionBar';
 import { CustomSelectionToolbar } from './components/CustomSelectionToolbar';
 import { ConfirmModal, ConfirmDialogState } from './components/ConfirmModal';
@@ -116,7 +115,6 @@ export default function App() {
   const drawerRef = useRef<HTMLDivElement>(null);
 
   // Modals & Drawers inside app
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
 
@@ -878,23 +876,13 @@ export default function App() {
       },
       {
         key: 'account',
-        name: t.account,
-        icon: 'user',
+        name: t.settings,
+        icon: 'settings',
         active: wide ? view === 'account' : screen === 'account',
         act: () => {
           setView('account');
           setScreen('account');
           if (isMobileSheet) setIsMobileSidebarOpen(false);
-        }
-      },
-      {
-        key: 'settings',
-        name: t.settings,
-        icon: 'settings',
-        active: false,
-        act: () => {
-          if (isMobileSheet) setIsMobileSidebarOpen(false);
-          setIsSettingsOpen(true);
         }
       }
     ];
@@ -1188,6 +1176,10 @@ export default function App() {
                 dbBytes={dbBytes}
                 language={language}
                 onSelectLanguage={setLanguage}
+                theme={theme}
+                onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+                fontSize={fontSize}
+                onSelectFontSize={setFontSize}
                 onExportZip={handleExportAllZip}
                 onExportMarkdown={handleExportMarkdown}
                 onLogout={handleLogout}
@@ -1299,17 +1291,6 @@ export default function App() {
           defaultCancelLabel={t.cancel}
           onClose={() => setConfirmDialog(null)}
         />
-
-        <SettingsModal
-          isOpen={isSettingsOpen}
-          onClose={() => setIsSettingsOpen(false)}
-          language={language}
-          onSelectLanguage={setLanguage}
-          theme={theme}
-          onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-          fontSize={fontSize}
-          onSelectFontSize={setFontSize}
-        />
       </div>
     );
   }
@@ -1387,7 +1368,7 @@ export default function App() {
             : screen === 'library'
             ? t.library
             : screen === 'account'
-            ? t.account
+            ? t.settings
             : t.scrapbook}
         </h1>
 
@@ -1554,6 +1535,10 @@ export default function App() {
             dbBytes={dbBytes}
             language={language}
             onSelectLanguage={setLanguage}
+            theme={theme}
+            onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+            fontSize={fontSize}
+            onSelectFontSize={setFontSize}
             onExportZip={handleExportAllZip}
             onExportMarkdown={handleExportMarkdown}
             onLogout={handleLogout}
@@ -1639,8 +1624,8 @@ export default function App() {
             setScreen('account');
           }}
         >
-          <Icon name="user" size={20} />
-          <span>{t.account}</span>
+          <Icon name="settings" size={20} />
+          <span>{t.settings}</span>
         </button>
       </nav>
     </div>
@@ -1741,17 +1726,6 @@ export default function App() {
         dialog={confirmDialog}
         defaultCancelLabel={t.cancel}
         onClose={() => setConfirmDialog(null)}
-      />
-
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        language={language}
-        onSelectLanguage={setLanguage}
-        theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-        fontSize={fontSize}
-        onSelectFontSize={setFontSize}
       />
     </div>
   );

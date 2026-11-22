@@ -39,6 +39,27 @@
   box-sizing: border-box;
 }
 
+:root[lang="hi"],
+:root[lang="hi"] body,
+:root[lang="hi"] input,
+:root[lang="hi"] textarea,
+:root[lang="hi"] select,
+:root[lang="hi"] button {
+  --primary: 'Poppins', system-ui, -apple-system, sans-serif;
+  --ui: 'Poppins', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Poppins', system-ui, -apple-system, sans-serif;
+  font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+}
+
+:root[lang="hi"] h1,
+:root[lang="hi"] h2,
+:root[lang="hi"] h3,
+:root[lang="hi"] h4,
+:root[lang="hi"] .title,
+:root[lang="hi"] .brand {
+  letter-spacing: 0 !important;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0a0a0a;

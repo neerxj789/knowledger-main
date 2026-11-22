@@ -24,6 +24,7 @@ export function LandingPage({
 }: LandingPageProps) {
   const t = TRANSLATIONS[language] || TRANSLATIONS.en;
   const primaryAction = hasOnboarded ? onOpenNotepad : onStartResearching;
+  const isHindi = language === 'hi';
 
   return (
     <div
@@ -61,9 +62,9 @@ export function LandingPage({
             <span
               style={{
                 fontFamily: 'var(--primary)',
-                fontWeight: 400,
-                fontSize: 18,
-                letterSpacing: '-0.005em',
+                fontWeight: 700,
+                fontSize: 17,
+                letterSpacing: isHindi ? '0' : '-0.025em',
                 color: 'var(--ink)'
               }}
             >
@@ -74,7 +75,7 @@ export function LandingPage({
           {/* Center: Clean Anchor Links */}
           <nav
             className="hidden md:flex items-center gap-7"
-            style={{ fontSize: 14, color: 'var(--mute)' }}
+            style={{ fontSize: 13.5, color: 'var(--mute)' }}
           >
             <a
               href="#features"
@@ -96,7 +97,7 @@ export function LandingPage({
             </a>
           </nav>
 
-          {/* Right: Language + Theme + Consistent Primary CTA */}
+          {/* Right: Language + Theme + Primary CTA */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <select
               value={language}
@@ -135,7 +136,7 @@ export function LandingPage({
               type="button"
               className="btn pri"
               onClick={primaryAction}
-              style={{ height: 36, padding: '0 16px', fontWeight: 600 }}
+              style={{ height: 36, padding: '0 16px', fontSize: 13.5, fontWeight: 600 }}
             >
               <Icon name="edit" size={15} />
               <span>{t.openNotepad}</span>
@@ -149,19 +150,33 @@ export function LandingPage({
         style={{
           maxWidth: 1020,
           margin: '0 auto',
-          padding: '64px 24px 48px',
+          padding: '72px 24px 56px',
           textAlign: 'center'
         }}
       >
+        <p
+          style={{
+            fontSize: 11.5,
+            fontWeight: 600,
+            letterSpacing: isHindi ? '0' : '0.09em',
+            textTransform: 'uppercase',
+            color: 'var(--accent)',
+            margin: '0 auto 14px'
+          }}
+        >
+          {t.landingEyebrow}
+        </p>
+
         <h1
           style={{
             fontFamily: 'var(--primary)',
-            fontSize: 'clamp(28px, 4.4vw, 44px)',
-            lineHeight: 1.12,
-            fontWeight: 400,
-            letterSpacing: '-0.01em',
+            fontSize: 'clamp(40px, 5.6vw, 62px)',
+            lineHeight: isHindi ? 1.22 : 1.06,
+            fontWeight: 700,
+            letterSpacing: isHindi ? '0' : '-0.035em',
             margin: '0 auto 18px',
-            maxWidth: 780,
+            maxWidth: 760,
+            textWrap: 'balance',
             color: 'var(--ink)'
           }}
         >
@@ -170,10 +185,10 @@ export function LandingPage({
 
         <p
           style={{
-            fontSize: 'clamp(16px, 2vw, 18px)',
+            fontSize: 'clamp(16.5px, 1.8vw, 19px)',
             color: 'var(--mute)',
             lineHeight: 1.6,
-            maxWidth: 640,
+            maxWidth: 560,
             margin: '0 auto 30px',
             fontWeight: 400
           }}
@@ -181,14 +196,14 @@ export function LandingPage({
           {t.landingHeroSubtitle}
         </p>
 
-        {/* Primary Hero CTA + Optional Subtle Switch Profile Text Link */}
+        {/* Primary Hero CTA + Optional Switch Profile Link */}
         <div
           style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             gap: 12,
-            marginBottom: 52
+            marginBottom: 56
           }}
         >
           <button
@@ -211,7 +226,7 @@ export function LandingPage({
               type="button"
               onClick={onStartResearching}
               style={{
-                fontSize: 13.5,
+                fontSize: 13,
                 fontWeight: 500,
                 color: 'var(--mute)',
                 textDecoration: 'underline',
@@ -249,25 +264,27 @@ export function LandingPage({
               gap: 10
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <span style={{ fontFamily: 'var(--primary)', fontSize: 13.5, fontWeight: 400, color: 'var(--ink)' }}>
-                {t.appName}
-              </span>
-            </div>
-
-            <div
+            <span
               style={{
-                fontSize: 11.5,
+                fontFamily: 'var(--primary)',
+                fontSize: 13,
+                fontWeight: 600,
+                letterSpacing: isHindi ? '0' : '-0.015em',
+                color: 'var(--ink)'
+              }}
+            >
+              {t.appName}
+            </span>
+
+            <span
+              style={{
+                fontSize: 12,
                 fontWeight: 500,
-                color: 'var(--mute)',
-                background: 'var(--bg)',
-                border: '1px solid var(--line)',
-                borderRadius: 6,
-                padding: '3px 9px'
+                color: 'var(--mute)'
               }}
             >
               {t.offlineSqlitePill}
-            </div>
+            </span>
           </div>
 
           <div
@@ -276,38 +293,40 @@ export function LandingPage({
               gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))'
             }}
           >
-            {/* Left Pane: Formatted Note with Headings, Checklist & Quote */}
-            <div style={{ padding: '26px 28px', borderRight: '1px solid var(--line)', background: 'var(--bg)' }}>
+            {/* Left Pane: Formatted Note Preview */}
+            <div style={{ padding: '24px 26px', borderRight: '1px solid var(--line)', background: 'var(--bg)' }}>
               <div
                 style={{
                   fontSize: 11,
                   fontWeight: 600,
+                  textTransform: 'uppercase',
+                  letterSpacing: isHindi ? '0' : '0.07em',
                   color: 'var(--accent)',
-                  letterSpacing: '0.06em',
                   marginBottom: 8
                 }}
               >
-                {t.notes.toUpperCase()}
+                {t.notes}
               </div>
-              <h2
+              <div
                 style={{
                   fontFamily: 'var(--primary)',
-                  fontSize: 18,
-                  fontWeight: 400,
-                  letterSpacing: '-0.005em',
-                  marginBottom: 10,
+                  fontSize: 17,
+                  fontWeight: 600,
+                  lineHeight: 1.3,
+                  letterSpacing: isHindi ? '0' : '-0.015em',
+                  marginBottom: 8,
                   color: 'var(--ink)'
                 }}
               >
                 {t.featEditorTitle}
-              </h2>
-              <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--mute)', marginBottom: 14 }}>
+              </div>
+              <p style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--mute)', margin: '0 0 14px' }}>
                 {t.featEditorDesc}
               </p>
 
               {/* Checklist preview */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--ink)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ink)' }}>
                   <span
                     style={{
                       width: 15,
@@ -325,7 +344,7 @@ export function LandingPage({
                   </span>
                   <span style={{ fontWeight: 500 }}>{t.featMediaTitle}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--mute)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--mute)' }}>
                   <span
                     style={{
                       width: 15,
@@ -341,7 +360,7 @@ export function LandingPage({
                 </div>
               </div>
 
-              {/* Bordered Quote Card (no left thick stripe) */}
+              {/* Bordered Quote Card */}
               <div
                 style={{
                   border: '1px solid var(--line)',
@@ -349,8 +368,8 @@ export function LandingPage({
                   background: 'var(--surface)',
                   borderRadius: 8,
                   fontFamily: 'var(--primary)',
-                  fontStyle: 'italic',
-                  fontSize: 13,
+                  fontStyle: isHindi ? 'normal' : 'italic',
+                  fontSize: 12.5,
                   lineHeight: 1.55,
                   color: 'var(--ink)'
                 }}
@@ -359,18 +378,19 @@ export function LandingPage({
               </div>
             </div>
 
-            {/* Right Pane: Unified Research Search + Source Pills */}
-            <div id="research" style={{ padding: '26px 28px', background: 'var(--surface)' }}>
+            {/* Right Pane: Unified Research Search + Sources */}
+            <div id="research" style={{ padding: '24px 26px', background: 'var(--surface)' }}>
               <div
                 style={{
                   fontSize: 11,
                   fontWeight: 600,
+                  textTransform: 'uppercase',
+                  letterSpacing: isHindi ? '0' : '0.07em',
                   color: 'var(--accent)',
-                  letterSpacing: '0.06em',
                   marginBottom: 8
                 }}
               >
-                {t.researchBrowser.toUpperCase()}
+                {t.researchBrowser}
               </div>
 
               {/* Clean Search Preview Bar */}
@@ -397,18 +417,18 @@ export function LandingPage({
                 {[
                   {
                     domain: 'wikipedia.org',
-                    title: 'Encyclopedic Reference & Sections',
+                    title: t.sourceWikipedia,
                     desc: t.featWikiDesc
                   },
                   {
                     domain: 'openalex.org',
-                    title: 'Peer-Reviewed Academic Papers',
-                    desc: t.sourceOpenAlex
+                    title: t.sourceOpenAlex,
+                    desc: t.searchOpenAlex
                   },
                   {
                     domain: 'archive.org',
-                    title: 'Historical Books & Public Collections',
-                    desc: t.sourceArchive
+                    title: t.sourceArchive,
+                    desc: t.searchArchive
                   }
                 ].map((item, idx) => (
                   <div
@@ -436,11 +456,7 @@ export function LandingPage({
                         style={{
                           fontSize: 11,
                           fontWeight: 500,
-                          padding: '1px 7px',
-                          borderRadius: 5,
-                          background: idx === 0 ? 'var(--accent-soft)' : 'var(--surface)',
                           color: idx === 0 ? 'var(--accent)' : 'var(--mute)',
-                          border: '1px solid var(--line)',
                           whiteSpace: 'nowrap'
                         }}
                       >
@@ -473,22 +489,26 @@ export function LandingPage({
         style={{
           maxWidth: 1060,
           margin: '0 auto',
-          padding: '48px 24px 72px'
+          padding: '60px 24px 80px'
         }}
       >
-        <div style={{ textAlign: 'center', marginBottom: 40 }}>
+        <div style={{ textAlign: 'center', marginBottom: 44 }}>
           <h2
             style={{
               fontFamily: 'var(--primary)',
-              fontSize: 'clamp(21px, 3vw, 27px)',
-              fontWeight: 400,
-              letterSpacing: '-0.005em',
-              marginBottom: 10
+              fontSize: 'clamp(28px, 3.6vw, 38px)',
+              lineHeight: isHindi ? 1.25 : 1.15,
+              fontWeight: 700,
+              letterSpacing: isHindi ? '0' : '-0.025em',
+              textWrap: 'balance',
+              maxWidth: 660,
+              margin: '0 auto 12px',
+              color: 'var(--ink)'
             }}
           >
             {t.landingFeaturesTitle}
           </h2>
-          <p style={{ color: 'var(--mute)', fontSize: 15.5, maxWidth: 600, margin: '0 auto', lineHeight: 1.6 }}>
+          <p style={{ color: 'var(--mute)', fontSize: 16, maxWidth: 520, margin: '0 auto', lineHeight: 1.6 }}>
             {t.landingFeaturesSub}
           </p>
         </div>
@@ -519,8 +539,8 @@ export function LandingPage({
             >
               <div
                 style={{
-                  width: 38,
-                  height: 38,
+                  width: 36,
+                  height: 36,
                   borderRadius: 9,
                   background: 'var(--bg)',
                   border: '1px solid var(--line)',
@@ -531,14 +551,15 @@ export function LandingPage({
                   marginBottom: 14
                 }}
               >
-                <Icon name={feat.icon} size={19} />
+                <Icon name={feat.icon} size={18} />
               </div>
               <h3
                 style={{
                   fontFamily: 'var(--primary)',
-                  fontSize: 15.5,
-                  fontWeight: 400,
-                  letterSpacing: '-0.005em',
+                  fontSize: 16,
+                  fontWeight: 600,
+                  lineHeight: 1.35,
+                  letterSpacing: isHindi ? '0' : '-0.015em',
                   marginBottom: 6,
                   color: 'var(--ink)'
                 }}
@@ -566,23 +587,25 @@ export function LandingPage({
         style={{
           background: 'var(--surface)',
           borderTop: '1px solid var(--line)',
-          padding: '56px 24px 60px',
+          padding: '60px 24px 64px',
           textAlign: 'center'
         }}
       >
-        <div style={{ maxWidth: 640, margin: '0 auto' }}>
-          <h3
+        <div style={{ maxWidth: 580, margin: '0 auto' }}>
+          <h2
             style={{
               fontFamily: 'var(--primary)',
-              fontSize: 23,
-              fontWeight: 400,
-              letterSpacing: '-0.005em',
-              marginBottom: 10
+              fontSize: 'clamp(26px, 3.2vw, 34px)',
+              lineHeight: isHindi ? 1.25 : 1.16,
+              fontWeight: 700,
+              letterSpacing: isHindi ? '0' : '-0.025em',
+              marginBottom: 10,
+              color: 'var(--ink)'
             }}
           >
             {t.landingFooterTitle}
-          </h3>
-          <p style={{ color: 'var(--mute)', fontSize: 15, marginBottom: 24, lineHeight: 1.6 }}>
+          </h2>
+          <p style={{ color: 'var(--mute)', fontSize: 15.5, marginBottom: 26, lineHeight: 1.6 }}>
             {t.landingFooterSub}
           </p>
           <button
@@ -594,7 +617,7 @@ export function LandingPage({
             <Icon name="edit" size={16} />
             <span>{t.openNotepad}</span>
           </button>
-          <div style={{ marginTop: 28, fontSize: 12, color: 'var(--mute)' }}>
+          <div style={{ marginTop: 28, fontSize: 12.5, color: 'var(--mute)' }}>
             {t.appName} · {t.offlineSqlitePill}
           </div>
         </div>
