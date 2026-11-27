@@ -9,6 +9,7 @@ import {
   SelectionState
 } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
+import { translateArticleClient } from '../utils/translateClient';
 import { Icon } from './Icon';
 import { Reader } from './Reader';
 
@@ -17,6 +18,7 @@ interface SearchResultItem {
   title: string;
   snippet: string;
   source: ResearchSource;
+  wikiLang?: AppLanguage;
   articleData?: Article;
 }
 
@@ -47,7 +49,8 @@ function reconstructAbstract(inverted?: Record<string, number[]> | null): string
   return words.filter(Boolean).join(' ');
 }
 
-function sanitizeWikiDomFragment(root: Element): void {
+function sanitizeWikiDomFragment(root: Element, wikiLang: AppLanguage): void {
+  const host = `https://${wikiLang}.wikipedia.org`;
   root
     .querySelectorAll(
       'script, style, link, meta, .mw-editsection, .noprint, .ambox, .sistersitebox, .navbox, .vertical-navbox, .metadata'
@@ -57,10 +60,14 @@ function sanitizeWikiDomFragment(root: Element): void {
   root.querySelectorAll('a').forEach((a) => {
     const href = a.getAttribute('href') || '';
     if (href.startsWith('/wiki/') && !href.includes(':')) {
-      a.setAttribute('data-wiki-title', decodeURIComponent(href.replace('/wiki/', '').split('#')[0]).replace(/_/g, ' '));
-      a.setAttribute('href', `https://en.wikipedia.org${href}`);
+      a.setAttribute(
+        'data-wiki-title',
+        decodeURIComponent(href.replace('/wiki/', '').split('#')[0]).replace(/_/g, ' ')
+      );
+      a.setAttribute('data-wiki-lang', wikiLang);
+      a.setAttribute('href', `${host}${href}`);
     } else if (href.startsWith('/')) {
-      a.setAttribute('href', `https://en.wikipedia.org${href}`);
+      a.setAttribute('href', `${host}${href}`);
     } else if (href.startsWith('//')) {
       a.setAttribute('href', `https:${href}`);
     }
@@ -71,7 +78,7 @@ function sanitizeWikiDomFragment(root: Element): void {
   root.querySelectorAll('img').forEach((img) => {
     const src = img.getAttribute('src') || '';
     if (src.startsWith('//')) img.setAttribute('src', `https:${src}`);
-    else if (src.startsWith('/')) img.setAttribute('src', `https://en.wikipedia.org${src}`);
+    else if (src.startsWith('/')) img.setAttribute('src', `${host}${src}`);
     img.setAttribute('referrerpolicy', 'no-referrer');
     img.removeAttribute('srcset');
     img.style.maxWidth = '100%';
@@ -87,7 +94,10 @@ function sanitizeWikiDomFragment(root: Element): void {
   });
 }
 
-function parseFullWikipediaHtml(rawHtml: string): {
+function parseFullWikipediaHtml(
+  rawHtml: string,
+  wikiLang: AppLanguage
+): {
   introParas: string[];
   infoboxHtml?: string;
   sections: ArticleSection[];
@@ -97,7 +107,7 @@ function parseFullWikipediaHtml(rawHtml: string): {
     const container = doc.querySelector('.mw-parser-output') || doc.body;
     if (!container) return { introParas: [], sections: [] };
 
-    sanitizeWikiDomFragment(container);
+    sanitizeWikiDomFragment(container, wikiLang);
 
     // Extract clean infobox if present
     let infoboxHtml: string | undefined;
@@ -129,7 +139,6 @@ function parseFullWikipediaHtml(rawHtml: string): {
           });
         }
         const headingTitle = (h2.textContent || '').trim();
-        // Skip empty / internal-only footer headings if desired, but keep References/See also if populated
         currentSection = {
           id: `sec-${idx}`,
           title: headingTitle,
@@ -184,6 +193,7 @@ export function ResearchBrowser({
   const [pendingSources, setPendingSources] = useState(0);
   const [showResultsDropdown, setShowResultsDropdown] = useState(false);
   const [isLoadingArticle, setIsLoadingArticle] = useState(false);
+  const [loadingLabel, setLoadingLabel] = useState<string | undefined>(undefined);
 
   const [history, setHistory] = useState<Article[]>([currentArticle]);
   const [historyIndex, setHistoryIndex] = useState(0);
@@ -191,11 +201,15 @@ export function ResearchBrowser({
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
   const searchReqIdRef = useRef(0);
+  const langSyncReqIdRef = useRef(0);
+  const currentArticleRef = useRef(currentArticle);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  currentArticleRef.current = currentArticle;
 
   useEffect(() => {
     setQuery(currentArticle.title);
-  }, [currentArticle.id, currentArticle.title]);
+  }, [currentArticle.id, currentArticle.title, currentArticle.lang]);
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
@@ -208,10 +222,25 @@ export function ResearchBrowser({
   }, []);
 
   const pushHistoryAndSelect = (art: Article) => {
-    const newHist = history.slice(0, historyIndex + 1);
-    newHist.push(art);
-    setHistory(newHist);
-    setHistoryIndex(newHist.length - 1);
+    setHistory((prev) => {
+      const next = prev.slice(0, historyIndex + 1);
+      next.push(art);
+      setHistoryIndex(next.length - 1);
+      return next;
+    });
+    onSelectArticle(art);
+  };
+
+  const replaceCurrentArticle = (art: Article) => {
+    setHistory((prev) => {
+      const next = [...prev];
+      if (next[historyIndex]) {
+        next[historyIndex] = art;
+      } else {
+        next.push(art);
+      }
+      return next;
+    });
     onSelectArticle(art);
   };
 
@@ -228,6 +257,224 @@ export function ResearchBrowser({
       parentSignal.removeEventListener('abort', onParentAbort);
     }
   };
+
+  const fetchWikipediaFullArticle = async (
+    title: string,
+    wikiLang: AppLanguage,
+    canonicalOverride?: { title: string; lang: AppLanguage }
+  ): Promise<Article | null> => {
+    const host = `https://${wikiLang}.wikipedia.org`;
+    try {
+      const parseReq = fetch(
+        `${host}/w/api.php?action=parse&page=${encodeURIComponent(
+          title
+        )}&prop=text|displaytitle&redirects=1&format=json&origin=*`
+      ).catch(() => null);
+
+      const summaryReq = fetch(
+        `${host}/api/rest_v1/page/summary/${encodeURIComponent(title)}`
+      ).catch(() => null);
+
+      const imagesReq = fetch(
+        `${host}/w/api.php?action=query&generator=images&gimlimit=12&titles=${encodeURIComponent(
+          title
+        )}&prop=imageinfo&iiprop=url|mime|extmetadata&format=json&origin=*`
+      ).catch(() => null);
+
+      const [parseRes, sumRes, imgRes] = await Promise.all([parseReq, summaryReq, imagesReq]);
+
+      let canonicalTitle = title;
+      let leadThumb: string | undefined;
+      let canonicalUrl = `${host}/wiki/${encodeURIComponent(title)}`;
+      let summaryExtract = '';
+
+      if (sumRes && sumRes.ok) {
+        try {
+          const sumData = await sumRes.json();
+          canonicalTitle = sumData.title || title;
+          leadThumb = sumData.thumbnail?.source || sumData.originalimage?.source;
+          canonicalUrl = sumData.content_urls?.desktop?.page || canonicalUrl;
+          summaryExtract = sumData.extract || '';
+        } catch {}
+      }
+
+      let introParas: string[] = [];
+      let infoboxHtml: string | undefined;
+      let sections: ArticleSection[] = [];
+
+      if (parseRes && parseRes.ok) {
+        try {
+          const parseData = await parseRes.json();
+          const rawHtml = parseData?.parse?.text?.['*'];
+          if (parseData?.parse?.title) {
+            canonicalTitle = parseData.parse.title;
+          }
+          if (rawHtml) {
+            const parsed = parseFullWikipediaHtml(rawHtml, wikiLang);
+            introParas = parsed.introParas;
+            infoboxHtml = parsed.infoboxHtml;
+            sections = parsed.sections;
+          }
+        } catch {}
+      }
+
+      if (introParas.length === 0 && summaryExtract) {
+        introParas = [summaryExtract];
+      }
+
+      if (introParas.length === 0 && sections.length === 0) {
+        return null;
+      }
+
+      const imagesList: ArticleImage[] = [];
+      if (imgRes && imgRes.ok) {
+        try {
+          const imgData = await imgRes.json();
+          const pages = imgData.query?.pages || {};
+          Object.values(pages).forEach((page: any) => {
+            const info = page?.imageinfo?.[0];
+            if (!info?.url) return;
+            const mime: string = info.mime || '';
+            const fileTitle: string = (page.title || '').toLowerCase();
+            if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return;
+            if (
+              fileTitle.includes('commons-logo') ||
+              fileTitle.includes('ambox') ||
+              fileTitle.includes('symbol') ||
+              fileTitle.includes('flag_of') ||
+              fileTitle.includes('icon')
+            ) {
+              return;
+            }
+            if (info.url === leadThumb) return;
+            const rawDesc = info.extmetadata?.ImageDescription?.value || '';
+            const caption = rawDesc
+              ? stripHtmlTags(rawDesc).slice(0, 110)
+              : (page.title || '').replace(/^File:/i, '').replace(/\.[^.]+$/, '').replace(/_/g, ' ');
+            if (imagesList.length < 4) {
+              imagesList.push({ url: info.url, caption });
+            }
+          });
+        } catch {}
+      }
+
+      return {
+        id: `wiki-${wikiLang}-${canonicalTitle}`,
+        title: canonicalTitle,
+        source: 'wikipedia',
+        lang: wikiLang,
+        canonicalWikiTitle: canonicalOverride?.title || canonicalTitle,
+        canonicalWikiLang: canonicalOverride?.lang || wikiLang,
+        isTranslated: false,
+        url: canonicalUrl,
+        thumbnail: leadThumb,
+        images: imagesList,
+        infoboxHtml,
+        sections,
+        paras: introParas
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * Look up a Wikipedia article's native interlanguage title in targetLang via langlinks API.
+   */
+  const findWikipediaLangLink = async (
+    sourceTitle: string,
+    sourceLang: AppLanguage,
+    targetLang: AppLanguage
+  ): Promise<string | null> => {
+    if (sourceLang === targetLang) return sourceTitle;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(
+        `https://${sourceLang}.wikipedia.org/w/api.php?action=query&prop=langlinks&lllang=${encodeURIComponent(
+          targetLang
+        )}&titles=${encodeURIComponent(sourceTitle)}&redirects=1&format=json&origin=*`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timer);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const pages = data?.query?.pages || {};
+      const firstPage: any = Object.values(pages)[0];
+      const ll = firstPage?.langlinks?.[0];
+      if (ll && (ll['*'] || ll.title)) {
+        return String(ll['*'] || ll.title);
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * Automatically localize or translate the active Research Browser article whenever the app language changes.
+   */
+  useEffect(() => {
+    const art = currentArticleRef.current;
+    const artLang = art.lang || 'en';
+    if (artLang === language) return;
+
+    const reqId = ++langSyncReqIdRef.current;
+    let cancelled = false;
+
+    const syncArticleToLanguage = async () => {
+      setIsLoadingArticle(true);
+      setLoadingLabel(`${t.translate}…`);
+
+      try {
+        const isWiki = !art.source || art.source === 'wikipedia';
+        if (isWiki) {
+          const baseTitle = art.canonicalWikiTitle || art.originalArticle?.title || art.title;
+          const baseLang = art.canonicalWikiLang || art.originalArticle?.lang || artLang;
+
+          // If switching back to the canonical wiki language, load it natively
+          const targetWikiTitle =
+            baseLang === language
+              ? baseTitle
+              : await findWikipediaLangLink(baseTitle, baseLang, language);
+
+          if (cancelled || reqId !== langSyncReqIdRef.current) return;
+
+          if (targetWikiTitle) {
+            const nativeArticle = await fetchWikipediaFullArticle(targetWikiTitle, language, {
+              title: baseTitle,
+              lang: baseLang
+            });
+            if (cancelled || reqId !== langSyncReqIdRef.current) return;
+            if (nativeArticle) {
+              replaceCurrentArticle(nativeArticle);
+              setIsLoadingArticle(false);
+              setLoadingLabel(undefined);
+              return;
+            }
+          }
+        }
+
+        // Fallback for OpenAlex, Internet Archive, or Wikipedia pages without a native interwiki edition
+        const translated = await translateArticleClient(art, language);
+        if (cancelled || reqId !== langSyncReqIdRef.current) return;
+        replaceCurrentArticle(translated);
+      } catch {
+        // Keep current article if offline
+      } finally {
+        if (!cancelled && reqId === langSyncReqIdRef.current) {
+          setIsLoadingArticle(false);
+          setLoadingLabel(undefined);
+        }
+      }
+    };
+
+    syncArticleToLanguage();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [language]);
 
   const interleaveBuckets = (
     wiki: SearchResultItem[],
@@ -281,29 +528,43 @@ export function ResearchBrowser({
       });
     };
 
-    // 1. Wikipedia (fast ~200ms)
-    fetchWithTimeout(
-      `https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=6&srsearch=${encodeURIComponent(
-        trimmed
-      )}&utf8=&format=json&origin=*`,
-      controller.signal,
-      4500
-    )
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+    // 1. Wikipedia in the user's selected language (with automatic en.wikipedia fallback if 0 matches)
+    const searchWikiEdition = async (wikiLang: AppLanguage): Promise<SearchResultItem[]> => {
+      const res = await fetchWithTimeout(
+        `https://${wikiLang}.wikipedia.org/w/api.php?action=query&list=search&srlimit=6&srsearch=${encodeURIComponent(
+          trimmed
+        )}&utf8=&format=json&origin=*`,
+        controller.signal,
+        4500
+      );
+      if (!res.ok) return [];
+      const data = await res.json();
+      const items = data?.query?.search || [];
+      return items.map((it: { title: string; snippet: string }) => ({
+        id: `wiki-${wikiLang}-${it.title}`,
+        title: it.title,
+        snippet: stripHtmlTags(it.snippet || ''),
+        source: 'wikipedia' as ResearchSource,
+        wikiLang
+      }));
+    };
+
+    searchWikiEdition(language)
+      .then(async (primaryItems) => {
         if (reqId !== searchReqIdRef.current) return;
-        const items = data?.query?.search || [];
-        wikiBucket = items.map((it: { title: string; snippet: string }) => ({
-          id: `wiki-${it.title}`,
-          title: it.title,
-          snippet: stripHtmlTags(it.snippet || ''),
-          source: 'wikipedia' as ResearchSource
-        }));
+        if (primaryItems.length > 0 || language === 'en') {
+          wikiBucket = primaryItems;
+        } else {
+          // If the user typed a query in English while UI is in another language, fall back to English Wikipedia
+          const fallbackItems = await searchWikiEdition('en');
+          if (reqId !== searchReqIdRef.current) return;
+          wikiBucket = fallbackItems;
+        }
       })
       .catch(() => {})
       .finally(finishOneSource);
 
-    // 2. OpenAlex (fast ~350ms)
+    // 2. OpenAlex academic papers
     fetchWithTimeout(
       `https://api.openalex.org/works?search=${encodeURIComponent(trimmed)}&per-page=5`,
       controller.signal,
@@ -314,7 +575,7 @@ export function ResearchBrowser({
         if (reqId !== searchReqIdRef.current) return;
         const works = data?.results || [];
         openalexBucket = works.map((w: any) => {
-          const title = String(w.display_name || w.title || 'Untitled Research Work');
+          const title = String(w.display_name || w.title || t.untitledNote);
           const authors = (w.authorships || [])
             .slice(0, 5)
             .map((a: any) => a?.author?.display_name)
@@ -322,7 +583,7 @@ export function ResearchBrowser({
             .join(', ');
           const year = w.publication_year ? String(w.publication_year) : '';
           const journal = w.primary_location?.source?.display_name || '';
-          const cited = typeof w.cited_by_count === 'number' ? `${w.cited_by_count} citations` : '';
+          const cited = typeof w.cited_by_count === 'number' ? `${w.cited_by_count}` : '';
           const abstractText = reconstructAbstract(w.abstract_inverted_index);
           const openUrl = w.open_access?.oa_url || w.primary_location?.landing_page_url || w.doi || w.id;
 
@@ -341,13 +602,14 @@ export function ResearchBrowser({
             );
           }
           if (concepts) {
-            paras.push(`Topics & Disciplines: ${concepts}`);
+            paras.push(concepts);
           }
 
           const art: Article = {
             id: `openalex-${w.id}`,
             title,
             source: 'openalex',
+            lang: 'en',
             subtitle: [authors, year, journal, cited].filter(Boolean).join(' · '),
             url: String(openUrl || 'https://openalex.org'),
             paras
@@ -365,7 +627,7 @@ export function ResearchBrowser({
       .catch(() => {})
       .finally(finishOneSource);
 
-    // 3. Internet Archive (streams in independently without blocking Wikipedia/OpenAlex)
+    // 3. Internet Archive
     fetchWithTimeout(
       `https://archive.org/advancedsearch.php?q=${encodeURIComponent(
         trimmed
@@ -394,13 +656,14 @@ export function ResearchBrowser({
             : [`Digitized ${d.mediatype || 'archive'} item curated in the Internet Archive.`];
 
           if (subjects) {
-            paras.push(`Subjects: ${subjects}`);
+            paras.push(subjects);
           }
 
           const art: Article = {
             id: `archive-${id}`,
             title,
             source: 'archive',
+            lang: 'en',
             subtitle: [creator, dateStr, d.mediatype].filter(Boolean).join(' · '),
             url: `https://archive.org/details/${encodeURIComponent(id)}`,
             thumbnail: `https://archive.org/services/img/${encodeURIComponent(id)}`,
@@ -436,145 +699,77 @@ export function ResearchBrowser({
     }, 280);
   };
 
-  const loadWikipediaFullArticle = async (title: string) => {
+  const loadWikipediaFullArticle = async (title: string, wikiLang: AppLanguage = language) => {
     setShowResultsDropdown(false);
     setQuery(title);
     setIsLoadingArticle(true);
+    setLoadingLabel(t.fetchingDatabase);
 
-    try {
-      const parseReq = fetch(
-        `https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(
-          title
-        )}&prop=text|displaytitle&redirects=1&format=json&origin=*`
-      ).catch(() => null);
+    // If result came from fallback English Wikipedia while app language is non-English,
+    // first check if a native edition exists via langlinks!
+    let targetLang = wikiLang;
+    let targetTitle = title;
+    let canonicalOverride: { title: string; lang: AppLanguage } | undefined;
 
-      const summaryReq = fetch(
-        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`
-      ).catch(() => null);
-
-      const imagesReq = fetch(
-        `https://en.wikipedia.org/w/api.php?action=query&generator=images&gimlimit=12&titles=${encodeURIComponent(
-          title
-        )}&prop=imageinfo&iiprop=url|mime|extmetadata&format=json&origin=*`
-      ).catch(() => null);
-
-      const [parseRes, sumRes, imgRes] = await Promise.all([parseReq, summaryReq, imagesReq]);
-
-      let canonicalTitle = title;
-      let leadThumb: string | undefined;
-      let canonicalUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(title)}`;
-      let summaryExtract = '';
-
-      if (sumRes && sumRes.ok) {
-        try {
-          const sumData = await sumRes.json();
-          canonicalTitle = sumData.title || title;
-          leadThumb = sumData.thumbnail?.source || sumData.originalimage?.source;
-          canonicalUrl = sumData.content_urls?.desktop?.page || canonicalUrl;
-          summaryExtract = sumData.extract || '';
-        } catch {}
+    if (wikiLang !== language) {
+      const nativeTitle = await findWikipediaLangLink(title, wikiLang, language);
+      if (nativeTitle) {
+        canonicalOverride = { title, lang: wikiLang };
+        targetLang = language;
+        targetTitle = nativeTitle;
       }
+    }
 
-      let introParas: string[] = [];
-      let infoboxHtml: string | undefined;
-      let sections: ArticleSection[] = [];
-
-      if (parseRes && parseRes.ok) {
-        try {
-          const parseData = await parseRes.json();
-          const rawHtml = parseData?.parse?.text?.['*'];
-          if (parseData?.parse?.title) {
-            canonicalTitle = parseData.parse.title;
-          }
-          if (rawHtml) {
-            const parsed = parseFullWikipediaHtml(rawHtml);
-            introParas = parsed.introParas;
-            infoboxHtml = parsed.infoboxHtml;
-            sections = parsed.sections;
-          }
-        } catch {}
+    const fullArticle = await fetchWikipediaFullArticle(targetTitle, targetLang, canonicalOverride);
+    if (fullArticle) {
+      if (targetLang !== language) {
+        setLoadingLabel(`${t.translate}…`);
+        const translated = await translateArticleClient(fullArticle, language);
+        pushHistoryAndSelect(translated);
+      } else {
+        pushHistoryAndSelect(fullArticle);
       }
-
-      if (introParas.length === 0 && summaryExtract) {
-        introParas = [summaryExtract];
-      }
-
-      const imagesList: ArticleImage[] = [];
-      if (imgRes && imgRes.ok) {
-        try {
-          const imgData = await imgRes.json();
-          const pages = imgData.query?.pages || {};
-          Object.values(pages).forEach((page: any) => {
-            const info = page?.imageinfo?.[0];
-            if (!info?.url) return;
-            const mime: string = info.mime || '';
-            const fileTitle: string = (page.title || '').toLowerCase();
-            if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return;
-            if (
-              fileTitle.includes('commons-logo') ||
-              fileTitle.includes('ambox') ||
-              fileTitle.includes('symbol') ||
-              fileTitle.includes('flag_of') ||
-              fileTitle.includes('icon')
-            ) {
-              return;
-            }
-            if (info.url === leadThumb) return;
-            const rawDesc = info.extmetadata?.ImageDescription?.value || '';
-            const caption = rawDesc
-              ? stripHtmlTags(rawDesc).slice(0, 110)
-              : (page.title || '').replace(/^File:/i, '').replace(/\.[^.]+$/, '').replace(/_/g, ' ');
-            if (imagesList.length < 4) {
-              imagesList.push({ url: info.url, caption });
-            }
-          });
-        } catch {}
-      }
-
-      const fullArticle: Article = {
-        id: `wiki-${canonicalTitle}`,
-        title: canonicalTitle,
-        source: 'wikipedia',
-        url: canonicalUrl,
-        thumbnail: leadThumb,
-        images: imagesList,
-        infoboxHtml,
-        sections,
-        paras:
-          introParas.length > 0
-            ? introParas
-            : [
-                `Summary for "${canonicalTitle}". Select any passage to highlight or save directly into your notes.`
-              ]
-      };
-
-      pushHistoryAndSelect(fullArticle);
       setIsLoadingArticle(false);
+      setLoadingLabel(undefined);
       return;
-    } catch {
-      // Fallback below
     }
 
     const fallbackArticle: Article = {
-      id: `wiki-${Date.now()}`,
+      id: `wiki-${language}-${Date.now()}`,
       title,
       source: 'wikipedia',
-      url: `https://en.wikipedia.org/wiki/${encodeURIComponent(title)}`,
-      paras: [
-        `Offline summary for "${title}". Highlight any sentence here to save it directly into your notebook.`
-      ]
+      lang: language,
+      canonicalWikiTitle: title,
+      canonicalWikiLang: wikiLang,
+      url: `https://${wikiLang}.wikipedia.org/wiki/${encodeURIComponent(title)}`,
+      paras: [t.noNotes]
     };
     pushHistoryAndSelect(fallbackArticle);
     setIsLoadingArticle(false);
+    setLoadingLabel(undefined);
   };
 
-  const handleSelectSearchResult = (res: SearchResultItem) => {
+  const handleSelectSearchResult = async (res: SearchResultItem) => {
     setShowResultsDropdown(false);
     if (res.source === 'wikipedia') {
-      loadWikipediaFullArticle(res.title);
+      loadWikipediaFullArticle(res.title, res.wikiLang || language);
     } else if (res.articleData) {
       setQuery(res.title);
-      pushHistoryAndSelect(res.articleData);
+      if (language !== 'en' && (res.articleData.lang || 'en') !== language) {
+        setIsLoadingArticle(true);
+        setLoadingLabel(`${t.translate}…`);
+        try {
+          const translated = await translateArticleClient(res.articleData, language);
+          pushHistoryAndSelect(translated);
+        } catch {
+          pushHistoryAndSelect(res.articleData);
+        } finally {
+          setIsLoadingArticle(false);
+          setLoadingLabel(undefined);
+        }
+      } else {
+        pushHistoryAndSelect(res.articleData);
+      }
     }
   };
 
@@ -605,34 +800,28 @@ export function ResearchBrowser({
     }
   };
 
-  const getSourceMeta = (src: ResearchSource) => {
+  const getSourceMeta = (src: ResearchSource, wikiLang?: AppLanguage) => {
     if (src === 'archive') {
       return {
         label: t.sourceArchive,
-        domain: 'archive.org',
-        bg: 'var(--pastel-rose)',
-        color: 'var(--ink)'
+        domain: 'archive.org'
       };
     }
     if (src === 'openalex') {
       return {
         label: t.sourceOpenAlex,
-        domain: 'openalex.org',
-        bg: 'var(--pastel-mint)',
-        color: 'var(--ink)'
+        domain: 'openalex.org'
       };
     }
     return {
       label: t.sourceWikipedia,
-      domain: 'wikipedia.org',
-      bg: 'var(--pastel-yellow)',
-      color: 'var(--ink)'
+      domain: wikiLang && wikiLang !== 'en' ? `${wikiLang}.wikipedia.org` : 'wikipedia.org'
     };
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 }}>
-      {/* Unified Research Search Bar (Simultaneous Multi-Source) */}
+      {/* Unified Research Search Bar */}
       <div className="rbar" ref={containerRef} style={{ position: 'relative', flexWrap: 'nowrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
           <button
@@ -651,8 +840,8 @@ export function ResearchBrowser({
             className="btn ghost"
             disabled={!canGoForward}
             onClick={handleHistoryForward}
-            title="Forward"
-            aria-label="Forward"
+            title={t.redo}
+            aria-label={t.redo}
             style={{ padding: '6px', opacity: canGoForward ? 1 : 0.3 }}
           >
             <Icon name="chevron-right" size={17} />
@@ -666,10 +855,19 @@ export function ResearchBrowser({
               left: 10,
               color: 'var(--mute)',
               pointerEvents: 'none',
-              display: 'flex'
+              display: 'flex',
+              alignItems: 'center'
             }}
           >
-            <Icon name="search" size={15} />
+            {isSearching ? (
+              <span
+                className="k-loader"
+                style={{ width: 14, height: 14, borderWidth: 2 }}
+                aria-hidden="true"
+              />
+            ) : (
+              <Icon name="search" size={15} />
+            )}
           </span>
           <input
             type="text"
@@ -710,39 +908,50 @@ export function ResearchBrowser({
             style={{
               position: 'absolute',
               top: '100%',
-              left: 0,
-              right: 0,
-              background: 'var(--surface)',
-              border: '2px solid var(--ink-border)',
+              left: 10,
+              right: 10,
+              background: 'var(--elevated)',
+              border: '1px solid var(--line-strong)',
               borderRadius: 11,
               zIndex: 40,
               maxHeight: 360,
               overflowY: 'auto',
-              marginTop: 4
+              marginTop: 4,
+              boxShadow: '0 12px 32px rgba(0, 0, 0, 0.14)'
             }}
           >
             <div
               style={{
-                padding: '7px 12px',
+                padding: '8px 12px',
                 fontSize: 11,
-                color: 'var(--ink)',
-                background: 'var(--pastel-lavender)',
-                fontWeight: 700,
-                borderBottom: '2px solid var(--ink-border)',
+                color: 'var(--mute)',
+                background: 'var(--surface)',
+                fontWeight: 600,
+                borderBottom: '1px solid var(--line)',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between'
+                justifyContent: 'space-between',
+                gap: 8
               }}
             >
-              <span>
-                {pendingSources > 0
-                  ? `${t.fetchingDatabase} (${3 - pendingSources}/3)`
-                  : `${t.resultsLabel} · ${searchResults.length}`}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                {pendingSources > 0 && (
+                  <span
+                    className="k-loader"
+                    style={{ width: 12, height: 12, borderWidth: 1.8 }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span>
+                  {pendingSources > 0
+                    ? `${t.fetchingDatabase} (${3 - pendingSources}/3)`
+                    : `${t.resultsLabel} · ${searchResults.length}`}
+                </span>
               </span>
             </div>
 
             {searchResults.map((res, i) => {
-              const badge = getSourceMeta(res.source);
+              const badge = getSourceMeta(res.source, res.wikiLang);
               return (
                 <button
                   key={`${res.id}-${i}`}
@@ -752,7 +961,7 @@ export function ResearchBrowser({
                     width: '100%',
                     textAlign: 'left',
                     padding: '10px 12px',
-                    borderBottom: '1.5px solid var(--line)',
+                    borderBottom: '1px solid var(--line)',
                     cursor: 'pointer',
                     display: 'block'
                   }}
@@ -770,7 +979,7 @@ export function ResearchBrowser({
                     <div
                       style={{
                         fontSize: 13.5,
-                        fontWeight: 700,
+                        fontWeight: 600,
                         color: 'var(--ink)',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -783,15 +992,10 @@ export function ResearchBrowser({
                     </div>
                     <span
                       style={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        padding: '2px 7px',
-                        borderRadius: 6,
-                        background: badge.bg,
-                        color: badge.color,
-                        border: '1.5px solid var(--ink-border)',
-                        flexShrink: 0,
-                        letterSpacing: '0.01em'
+                        fontSize: 11,
+                        fontWeight: 500,
+                        color: res.source === 'wikipedia' ? 'var(--accent)' : 'var(--mute)',
+                        flexShrink: 0
                       }}
                     >
                       {badge.domain}
@@ -805,7 +1009,8 @@ export function ResearchBrowser({
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden'
+                        overflow: 'hidden',
+                        lineHeight: 1.45
                       }}
                     >
                       {res.snippet}
@@ -815,7 +1020,7 @@ export function ResearchBrowser({
               );
             })}
 
-            {/* Custom Skeleton Loading Cards while sources are in flight */}
+            {/* Skeleton Loading Cards while sources are in flight */}
             {pendingSources > 0 &&
               Array.from({ length: searchResults.length === 0 ? 4 : 1 }).map((_, idx) => (
                 <div
@@ -830,7 +1035,7 @@ export function ResearchBrowser({
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                     <div className="skeleton-pulse" style={{ height: 13, width: idx % 2 === 0 ? '62%' : '48%' }} />
-                    <div className="skeleton-pulse" style={{ height: 18, width: 72, borderRadius: 6 }} />
+                    <div className="skeleton-pulse" style={{ height: 12, width: 68 }} />
                   </div>
                   <div className="skeleton-pulse" style={{ height: 10, width: '92%' }} />
                   <div className="skeleton-pulse" style={{ height: 10, width: '68%' }} />
@@ -839,7 +1044,7 @@ export function ResearchBrowser({
 
             {pendingSources === 0 && searchResults.length === 0 && (
               <div style={{ padding: '20px 14px', textAlign: 'center', fontSize: 13, color: 'var(--mute)' }}>
-                No matching records across Wikipedia, Internet Archive, or OpenAlex.
+                {t.noNotes}
               </div>
             )}
           </div>
@@ -853,6 +1058,7 @@ export function ResearchBrowser({
         onSel={onSel}
         onNavigateWikiTitle={loadWikipediaFullArticle}
         isLoading={isLoadingArticle}
+        loadingLabel={loadingLabel}
       />
     </div>
   );

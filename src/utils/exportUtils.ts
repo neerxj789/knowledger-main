@@ -513,7 +513,7 @@ export function exportNoteAsDoc(note: Note): void {
   <meta charset="utf-8">
   <title>${escapeXml(title)}</title>
   <style>
-    body { font-family: 'Plus Jakarta Sans', 'Inter', Arial, sans-serif; font-size: 11.5pt; line-height: 1.6; color: #0a0a0a; }
+    body { font-family: 'DM Sans', Arial, sans-serif; font-size: 11.5pt; line-height: 1.6; color: #0a0a0a; }
     h1 { font-size: 22pt; font-weight: 600; color: #0a0a0a; margin-bottom: 6pt; }
     .meta { font-size: 10pt; color: #52525b; margin-bottom: 18pt; border-bottom: 1pt solid #e4e4e7; padding-bottom: 6pt; }
     blockquote { border: 1pt solid #e4e4e7; background: #f7f7f8; padding: 8pt 12pt; margin: 12pt 0; color: #0a0a0a; }
@@ -572,14 +572,14 @@ export function exportNoteAsPdf(note: Note): void {
   <title>${escapeXml(title)} - Knowledger</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet">
   <style>
     @media print {
       @page { margin: 20mm; size: A4; }
       body { margin: 0; }
     }
     body {
-      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+      font-family: 'DM Sans', system-ui, sans-serif;
       font-size: 11pt;
       line-height: 1.65;
       color: #0a0a0a;
@@ -589,7 +589,7 @@ export function exportNoteAsPdf(note: Note): void {
       padding: 0 20px;
     }
     h1 {
-      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+      font-family: 'DM Sans', system-ui, sans-serif;
       font-size: 24pt;
       font-weight: 600;
       letter-spacing: -0.02em;
@@ -649,7 +649,7 @@ export function exportNoteAsPdf(note: Note): void {
   ${
     note.ev && note.ev.length > 0
       ? `
-    <h3 style="font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; font-weight: 600; margin-top: 28px;">References &amp; Citations</h3>
+    <h3 style="font-family: 'DM Sans', sans-serif; font-weight: 600; margin-top: 28px;">References &amp; Citations</h3>
     ${note.ev
       .map(
         (e) => `
@@ -718,12 +718,12 @@ export function exportNoteAsHtml(note: Note): void {
   <title>${escapeXml(title)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet">
   <style>
     :root { --bg: #f7f7f8; --surface: #ffffff; --ink: #0a0a0a; --mute: #52525b; --line: #e4e4e7; --accent: #3e54d3; }
-    body { background: var(--bg); color: var(--ink); font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; line-height: 1.7; margin: 0; padding: 40px 20px; }
+    body { background: var(--bg); color: var(--ink); font-family: 'DM Sans', system-ui, sans-serif; line-height: 1.7; margin: 0; padding: 40px 20px; }
     .container { max-width: 740px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 36px 40px; }
-    h1 { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; font-weight: 600; font-size: 26pt; margin: 0 0 12px; letter-spacing: -0.02em; }
+    h1 { font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 26pt; margin: 0 0 12px; letter-spacing: -0.02em; }
     .badge { display: inline-block; padding: 3px 10px; border-radius: 6px; background: rgba(62, 84, 211, 0.1); color: var(--accent); font-size: 12px; font-weight: 600; }
     .meta { display: flex; gap: 10px; align-items: center; color: var(--mute); font-size: 13px; margin-bottom: 24px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
     blockquote { border: 1px solid var(--line); background: #f7f7f8; padding: 12px 18px; margin: 18px 0; border-radius: 8px; }
@@ -746,7 +746,7 @@ export function exportNoteAsHtml(note: Note): void {
     ${
       note.ev && note.ev.length > 0
         ? `
-      <h3 style="font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; font-weight: 600; margin-top: 32px;">References &amp; Citations</h3>
+      <h3 style="font-family: 'DM Sans', sans-serif; font-weight: 600; margin-top: 32px;">References &amp; Citations</h3>
       ${note.ev
         .map(
           (e) => `

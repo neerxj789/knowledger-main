@@ -50,6 +50,17 @@ export interface Article {
   images?: ArticleImage[];
   infoboxHtml?: string;
   sections?: ArticleSection[];
+  lang?: AppLanguage;
+  canonicalWikiTitle?: string;
+  canonicalWikiLang?: AppLanguage;
+  isTranslated?: boolean;
+  originalArticle?: {
+    title: string;
+    subtitle?: string;
+    paras: string[];
+    sections?: ArticleSection[];
+    lang: AppLanguage;
+  };
 }
 
 export interface SelectionState {

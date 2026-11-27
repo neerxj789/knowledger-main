@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AppLanguage } from '../types';
 import { LANGUAGE_OPTIONS, TRANSLATIONS } from '../i18n/translations';
 import { Icon } from './Icon';
@@ -13,18 +13,56 @@ interface LandingPageProps {
   onOpenNotepad: () => void;
 }
 
+const DEMO_CHECKLIST = [
+  {
+    id: 'click',
+    lead: 'Click to type:',
+    body: 'Tap or click anywhere in a note to write freely, or highlight text to reveal the icon toolbar for formatting, colors, and instant translation.'
+  },
+  {
+    id: 'format',
+    lead: 'Rich formatting:',
+    body: 'Use headings, bold, italics, blockquotes, links, and highlights from the toolbar.'
+  },
+  {
+    id: 'tables',
+    lead: 'Insert tables & tasks:',
+    body: 'Add tables with one-click row and column controls, plus interactive checkboxes.'
+  },
+  {
+    id: 'media',
+    lead: 'Upload photos & scribbles:',
+    body: 'Upload real images from your device or draw sketches on the ink canvas.'
+  },
+  {
+    id: 'research',
+    lead: 'Unified Research Pane:',
+    body: 'Search Wikipedia, OpenAlex academic papers, and the Internet Archive beside your notes, and clip quotes straight into your writing.'
+  },
+  {
+    id: 'export',
+    lead: 'Export anytime:',
+    body: 'Use the menu (⋮) to save as DOCX, DOC, PDF, Markdown, or HTML—or back up your entire library as a ZIP (TXT + DOCX) in Account.'
+  }
+];
+
 export function LandingPage({
   language,
   onSelectLanguage,
   theme,
   onToggleTheme,
-  hasOnboarded,
-  onStartResearching,
   onOpenNotepad
 }: LandingPageProps) {
   const t = TRANSLATIONS[language] || TRANSLATIONS.en;
-  const primaryAction = hasOnboarded ? onOpenNotepad : onStartResearching;
+  const primaryAction = onOpenNotepad;
   const isHindi = language === 'hi';
+
+  const [demoChecked, setDemoChecked] = useState<Record<string, boolean>>({});
+  const [demoResearchOpen, setDemoResearchOpen] = useState(true);
+
+  const toggleDemoCheck = (id: string) => {
+    setDemoChecked((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   return (
     <div
@@ -38,32 +76,25 @@ export function LandingPage({
     >
       {/* Minimal 3-Zone Top Header */}
       <header
+        className="sticky top-0 z-50 px-3.5 sm:px-6 py-2.5 sm:py-3.5"
         style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
           background: 'var(--bg)',
-          borderBottom: '1px solid var(--line)',
-          padding: '14px 24px'
+          borderBottom: '1px solid var(--line)'
         }}
       >
         <div
+          className="flex items-center justify-between gap-2 sm:gap-4"
           style={{
-            maxWidth: 1120,
-            margin: '0 auto',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 16
+            maxWidth: 1160,
+            margin: '0 auto'
           }}
         >
           {/* Left: Wordmark Brand */}
-          <div style={{ display: 'flex', alignItems: 'center' }}>
+          <div className="flex items-center shrink-0">
             <span
+              className="text-[15.5px] sm:text-[17px] font-bold"
               style={{
                 fontFamily: 'var(--primary)',
-                fontWeight: 700,
-                fontSize: 17,
                 letterSpacing: isHindi ? '0' : '-0.025em',
                 color: 'var(--ink)'
               }}
@@ -84,7 +115,7 @@ export function LandingPage({
               {t.featEditorTitle}
             </a>
             <a
-              href="#research"
+              href="#workspace-demo"
               style={{ color: 'inherit', textDecoration: 'none', fontWeight: 500, whiteSpace: 'nowrap' }}
             >
               {t.researchBrowser}
@@ -98,11 +129,40 @@ export function LandingPage({
           </nav>
 
           {/* Right: Language + Theme + Primary CTA */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Compact Mobile Language Picker */}
+            <div
+              className="relative sm:hidden inline-flex items-center justify-center gap-1 h-8 px-2 rounded-lg"
+              style={{
+                border: '1px solid var(--line)',
+                background: 'var(--surface)',
+                color: 'var(--ink)'
+              }}
+            >
+              <span className="text-[11.5px] font-semibold uppercase leading-none">
+                {language}
+              </span>
+              <Icon name="chevron-down" size={12} style={{ color: 'var(--mute)' }} />
+              <select
+                value={language}
+                onChange={(e) => onSelectLanguage(e.target.value as AppLanguage)}
+                aria-label={t.languages}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.native}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Full Desktop Language Picker */}
             <select
               value={language}
               onChange={(e) => onSelectLanguage(e.target.value as AppLanguage)}
               aria-label={t.languages}
+              className="hidden sm:block"
               style={{
                 height: 36,
                 padding: '0 10px',
@@ -124,21 +184,21 @@ export function LandingPage({
 
             <button
               type="button"
-              className="btn"
+              className="btn !w-8 !h-8 sm:!w-9 sm:!h-9 !p-0 justify-center shrink-0"
               onClick={onToggleTheme}
               aria-label={theme === 'light' ? t.darkMode : t.lightMode}
-              style={{ width: 36, height: 36, padding: 0, justifyContent: 'center' }}
             >
-              <Icon name={theme === 'light' ? 'moon' : 'sun'} size={16} />
+              <Icon name={theme === 'light' ? 'moon' : 'sun'} size={15} />
             </button>
 
             <button
               type="button"
-              className="btn pri"
+              className="btn pri !h-8 sm:!h-9 !px-2.5 sm:!px-4 !text-[12px] sm:!text-[13.5px] !font-semibold whitespace-nowrap shrink-0"
               onClick={primaryAction}
-              style={{ height: 36, padding: '0 16px', fontSize: 13.5, fontWeight: 600 }}
             >
-              <Icon name="edit" size={15} />
+              <span className="hidden sm:inline-flex">
+                <Icon name="edit" size={15} />
+              </span>
               <span>{t.openNotepad}</span>
             </button>
           </div>
@@ -147,10 +207,10 @@ export function LandingPage({
 
       {/* Hero Section */}
       <section
+        className="px-4 sm:px-6 pt-11 sm:pt-16 pb-10 sm:pb-14"
         style={{
-          maxWidth: 1020,
+          maxWidth: 1180,
           margin: '0 auto',
-          padding: '72px 24px 56px',
           textAlign: 'center'
         }}
       >
@@ -196,15 +256,9 @@ export function LandingPage({
           {t.landingHeroSubtitle}
         </p>
 
-        {/* Primary Hero CTA + Optional Switch Profile Link */}
+        {/* Primary Hero CTA */}
         <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 12,
-            marginBottom: 56
-          }}
+          className="flex flex-col items-center gap-3 mb-8 sm:mb-12"
         >
           <button
             type="button"
@@ -220,265 +274,722 @@ export function LandingPage({
             <Icon name="edit" size={17} />
             <span>{t.openNotepad}</span>
           </button>
-
-          {hasOnboarded && (
-            <button
-              type="button"
-              onClick={onStartResearching}
-              style={{
-                fontSize: 13,
-                fontWeight: 500,
-                color: 'var(--mute)',
-                textDecoration: 'underline',
-                textUnderlineOffset: '3px',
-                padding: '2px 6px'
-              }}
-            >
-              {t.switchProfile}
-            </button>
-          )}
         </div>
 
-        {/* Realistic Split-Pane Workspace Preview */}
+        {/* Exact Knowledger UI Demo Framed Over Painterly Backdrop for Contrast */}
         <div
+          id="workspace-demo"
+          className="relative rounded-2xl sm:rounded-[20px] overflow-hidden p-3 sm:p-5 md:p-8"
           style={{
-            background: 'var(--bg)',
             border: '1px solid var(--line)',
-            borderRadius: 16,
-            overflow: 'hidden',
-            textAlign: 'left',
-            maxWidth: 940,
-            margin: '0 auto'
+            background: '#2b5f8f'
           }}
         >
-          {/* Minimalist Window Bar */}
-          <div
+          {/* Painterly Landscape Backdrop */}
+          <img
+            src="/assets/aistudio/image_0ce53c5f.png"
+            alt="Alpine pasture painting backdrop"
+            referrerPolicy="no-referrer"
             style={{
-              padding: '10px 18px',
-              background: 'var(--surface)',
-              borderBottom: '1px solid var(--line)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 10
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'center',
+              pointerEvents: 'none',
+              userSelect: 'none'
+            }}
+          />
+
+          {/* Subtle contrast vignette around the edges */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background:
+                theme === 'dark'
+                  ? 'linear-gradient(180deg, rgba(10,12,18,0.28) 0%, rgba(10,12,18,0.42) 100%)'
+                  : 'linear-gradient(180deg, rgba(10,20,35,0.08) 0%, rgba(10,20,35,0.16) 100%)',
+              pointerEvents: 'none'
+            }}
+          />
+
+          {/* Exact 3-Column Interactive App Window */}
+          <div
+            className="relative z-10 flex text-left overflow-hidden rounded-xl min-h-0 md:min-h-[540px] max-h-[300px] sm:max-h-[380px] md:max-h-none"
+            style={{
+              background: 'var(--bg)',
+              color: 'var(--ink)',
+              border:
+                theme === 'dark'
+                  ? '1px solid rgba(255, 255, 255, 0.14)'
+                  : '1px solid rgba(10, 10, 10, 0.14)',
+              boxShadow: '0 24px 64px rgba(10, 18, 32, 0.34), 0 6px 20px rgba(10, 18, 32, 0.18)'
             }}
           >
-            <span
+            {/* Left Sidebar */}
+            <aside
+              className="hidden md:flex flex-col"
               style={{
-                fontFamily: 'var(--primary)',
-                fontSize: 13,
-                fontWeight: 600,
-                letterSpacing: isHindi ? '0' : '-0.015em',
-                color: 'var(--ink)'
+                width: 196,
+                flexShrink: 0,
+                background: 'var(--surface)',
+                borderRight: '1px solid var(--line)',
+                padding: '14px 10px',
+                gap: 2
               }}
             >
-              {t.appName}
-            </span>
-
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 500,
-                color: 'var(--mute)'
-              }}
-            >
-              {t.offlineSqlitePill}
-            </span>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))'
-            }}
-          >
-            {/* Left Pane: Formatted Note Preview */}
-            <div style={{ padding: '24px 26px', borderRight: '1px solid var(--line)', background: 'var(--bg)' }}>
               <div
                 style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  textTransform: 'uppercase',
-                  letterSpacing: isHindi ? '0' : '0.07em',
-                  color: 'var(--accent)',
-                  marginBottom: 8
-                }}
-              >
-                {t.notes}
-              </div>
-              <div
-                style={{
-                  fontFamily: 'var(--primary)',
-                  fontSize: 17,
-                  fontWeight: 600,
-                  lineHeight: 1.3,
-                  letterSpacing: isHindi ? '0' : '-0.015em',
-                  marginBottom: 8,
+                  fontWeight: 700,
+                  fontSize: 15,
+                  letterSpacing: isHindi ? '0' : '-0.02em',
+                  padding: '2px 8px 12px',
                   color: 'var(--ink)'
                 }}
               >
-                {t.featEditorTitle}
-              </div>
-              <p style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--mute)', margin: '0 0 14px' }}>
-                {t.featEditorDesc}
-              </p>
-
-              {/* Checklist preview */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ink)' }}>
-                  <span
-                    style={{
-                      width: 15,
-                      height: 15,
-                      borderRadius: 4,
-                      background: 'var(--accent)',
-                      color: '#ffffff',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}
-                  >
-                    <Icon name="check" size={11} />
-                  </span>
-                  <span style={{ fontWeight: 500 }}>{t.featMediaTitle}</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--mute)' }}>
-                  <span
-                    style={{
-                      width: 15,
-                      height: 15,
-                      borderRadius: 4,
-                      border: '1.5px solid var(--line-strong)',
-                      background: 'var(--bg)',
-                      display: 'inline-block',
-                      flexShrink: 0
-                    }}
-                  />
-                  <span>{t.featTableTitle}</span>
-                </div>
+                {t.appName}
               </div>
 
-              {/* Bordered Quote Card */}
-              <div
+              <button
+                type="button"
+                onClick={primaryAction}
                 style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '7px 10px',
+                  borderRadius: 7,
+                  background: 'var(--elevated)',
                   border: '1px solid var(--line)',
-                  padding: '10px 14px',
-                  background: 'var(--surface)',
-                  borderRadius: 8,
-                  fontFamily: 'var(--primary)',
-                  fontStyle: isHindi ? 'normal' : 'italic',
+                  color: 'var(--accent)',
                   fontSize: 12.5,
-                  lineHeight: 1.55,
-                  color: 'var(--ink)'
+                  fontWeight: 600,
+                  width: '100%',
+                  textAlign: 'left'
                 }}
               >
-                &ldquo;{t.landingQuote}&rdquo;
-              </div>
-            </div>
+                <Icon name="file-text" size={14} />
+                <span>{t.notes}</span>
+              </button>
 
-            {/* Right Pane: Unified Research Search + Sources */}
-            <div id="research" style={{ padding: '24px 26px', background: 'var(--surface)' }}>
+              {[
+                { icon: 'bookmark', label: t.scrapbook },
+                { icon: 'archive', label: t.archivedNotes },
+                { icon: 'settings', label: t.settings }
+              ].map((item) => (
+                <button
+                  key={item.icon}
+                  type="button"
+                  onClick={primaryAction}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '7px 10px',
+                    borderRadius: 7,
+                    color: 'var(--mute)',
+                    fontSize: 12.5,
+                    fontWeight: 500,
+                    width: '100%',
+                    textAlign: 'left'
+                  }}
+                >
+                  <Icon name={item.icon} size={14} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {item.label}
+                  </span>
+                </button>
+              ))}
+
+              {/* Recent Notes Section */}
               <div
                 style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  textTransform: 'uppercase',
-                  letterSpacing: isHindi ? '0' : '0.07em',
-                  color: 'var(--accent)',
-                  marginBottom: 8
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '14px 8px 6px'
                 }}
               >
-                {t.researchBrowser}
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 600,
+                    color: 'var(--mute)',
+                    textTransform: 'uppercase',
+                    letterSpacing: isHindi ? '0' : '0.06em'
+                  }}
+                >
+                  {t.recentNotes}
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--mute)' }}>
+                  <Icon name="search" size={11} />
+                  <Icon name="pencil" size={11} />
+                </div>
               </div>
 
-              {/* Clean Search Preview Bar */}
+              <button
+                type="button"
+                onClick={primaryAction}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  padding: '6px 9px',
+                  borderRadius: 7,
+                  background: 'var(--elevated)',
+                  border: '1px solid var(--line)',
+                  color: 'var(--ink)',
+                  fontSize: 11.5,
+                  fontWeight: 500,
+                  width: '100%',
+                  textAlign: 'left'
+                }}
+              >
+                <Icon name="file-text" size={12} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  What is Knowledger? (G...
+                </span>
+              </button>
+
+              {/* Bottom Controls */}
+              <div style={{ marginTop: 'auto', paddingTop: 24, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <button
+                  type="button"
+                  onClick={onToggleTheme}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '6px 10px',
+                    borderRadius: 7,
+                    color: 'var(--mute)',
+                    fontSize: 12,
+                    fontWeight: 500,
+                    width: '100%',
+                    textAlign: 'left'
+                  }}
+                >
+                  <Icon name={theme === 'light' ? 'moon' : 'sun'} size={14} />
+                  <span>{theme === 'light' ? t.darkMode : t.lightMode}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={primaryAction}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '6px 10px',
+                    borderRadius: 7,
+                    color: 'var(--mute)',
+                    fontSize: 12,
+                    fontWeight: 500,
+                    width: '100%',
+                    textAlign: 'left'
+                  }}
+                >
+                  <Icon name="log-out" size={14} />
+                  <span>{t.logout}</span>
+                </button>
+              </div>
+            </aside>
+
+            {/* Center Editor Pane */}
+            <div
+              style={{
+                flex: 1,
+                minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                background: 'var(--bg)'
+              }}
+            >
+              {/* Workspace Top Bar */}
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
-                  padding: '8px 12px',
-                  borderRadius: 8,
-                  border: '1px solid var(--line)',
-                  background: 'var(--bg)',
-                  color: 'var(--mute)',
-                  fontSize: 13,
-                  marginBottom: 14
+                  padding: '8px 14px',
+                  borderBottom: '1px solid var(--line)',
+                  background: 'var(--bg)'
                 }}
               >
-                <Icon name="search" size={14} style={{ color: 'var(--accent)' }} />
-                <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{t.featWikiTitle}</span>
-              </div>
-
-              {/* Unified Search Result Cards */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {[
-                  {
-                    domain: 'wikipedia.org',
-                    title: t.sourceWikipedia,
-                    desc: t.featWikiDesc
-                  },
-                  {
-                    domain: 'openalex.org',
-                    title: t.sourceOpenAlex,
-                    desc: t.searchOpenAlex
-                  },
-                  {
-                    domain: 'archive.org',
-                    title: t.sourceArchive,
-                    desc: t.searchArchive
-                  }
-                ].map((item, idx) => (
-                  <div
-                    key={item.domain}
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    background: 'var(--surface)',
+                    border: '1px solid var(--line)',
+                    borderRadius: 7,
+                    padding: 2
+                  }}
+                >
+                  <span
                     style={{
-                      background: 'var(--bg)',
+                      padding: '3px 10px',
+                      borderRadius: 5,
+                      background: 'var(--elevated)',
                       border: '1px solid var(--line)',
-                      borderRadius: 8,
-                      padding: '10px 12px'
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      color: 'var(--ink)'
                     }}
                   >
-                    <div
+                    {t.notes}
+                  </span>
+                  <span
+                    style={{
+                      padding: '3px 10px',
+                      fontSize: 11.5,
+                      fontWeight: 500,
+                      color: 'var(--mute)'
+                    }}
+                  >
+                    {t.scrapbook}
+                  </span>
+                </div>
+
+                <span style={{ flex: 1 }} />
+
+                <button
+                  type="button"
+                  onClick={primaryAction}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '5px 10px',
+                    borderRadius: 7,
+                    border: '1px solid var(--line)',
+                    background: 'var(--elevated)',
+                    color: 'var(--ink)',
+                    fontSize: 11.5,
+                    fontWeight: 500,
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  <Icon name="pencil" size={12} />
+                  <span>{t.newNote}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="hidden lg:inline-flex"
+                  onClick={() => setDemoResearchOpen((prev) => !prev)}
+                  style={{
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '5px 10px',
+                    borderRadius: 7,
+                    border: demoResearchOpen ? '1px solid transparent' : '1px solid var(--btn-pri-bg)',
+                    background: demoResearchOpen ? 'transparent' : 'var(--btn-pri-bg)',
+                    color: demoResearchOpen ? 'var(--ink)' : 'var(--btn-pri-ink)',
+                    fontSize: 11.5,
+                    fontWeight: 500,
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  <Icon name="browser-search" size={13} />
+                  <span>{t.researchBrowser}</span>
+                </button>
+              </div>
+
+              {/* Editor Document Content */}
+              <div className="p-3 sm:p-4 md:p-5 flex-1 min-w-0">
+                {/* Note Title + Action Controls */}
+                <div
+                  className="flex items-center justify-between gap-2 mb-2.5 md:mb-3"
+                >
+                  <div
+                    className="text-[14.5px] sm:text-[17px] md:text-[20px] truncate md:whitespace-normal"
+                    style={{
+                      fontWeight: 700,
+                      letterSpacing: '-0.02em',
+                      color: 'var(--ink)',
+                      lineHeight: 1.25
+                    }}
+                  >
+                    What is Knowledger? (Getting Started)
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                    <span
+                      className="hidden sm:inline-flex"
                       style={{
-                        display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        marginBottom: 3
+                        gap: 3,
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        color: 'var(--accent)'
                       }}
                     >
-                      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>
-                        {item.title}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 500,
-                          color: idx === 0 ? 'var(--accent)' : 'var(--mute)',
-                          whiteSpace: 'nowrap'
-                        }}
-                      >
-                        {item.domain}
-                      </span>
-                    </div>
-                    <div
+                      <Icon name="tags" size={12} />
+                      <span>3</span>
+                    </span>
+                    <span className="hidden sm:inline-flex" style={{ color: 'var(--mute)', gap: 6 }}>
+                      <Icon name="undo" size={13} />
+                      <Icon name="redo" size={13} />
+                      <Icon name="more-vertical" size={13} />
+                    </span>
+                    <span
                       style={{
-                        fontSize: 12,
-                        color: 'var(--mute)',
-                        lineHeight: 1.45,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap'
+                        width: 22,
+                        height: 22,
+                        borderRadius: 99,
+                        background: 'var(--btn-pri-bg)',
+                        color: 'var(--btn-pri-ink)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
                       }}
                     >
-                      {item.desc}
+                      <Icon name="check" size={12} />
+                    </span>
+                  </div>
+                </div>
+
+                {/* Rich Text Formatting Bar — single clean row on mobile, full wrap on desktop */}
+                <div
+                  className="flex items-center gap-[3px] flex-nowrap md:flex-wrap overflow-hidden mb-3 md:mb-3.5"
+                  style={{
+                    background: 'var(--surface)',
+                    border: '1px solid var(--line)',
+                    borderRadius: 8,
+                    padding: '4px 6px',
+                    color: 'var(--ink)'
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 24,
+                      height: 22,
+                      borderRadius: 5,
+                      background: 'var(--accent-soft)',
+                      color: 'var(--accent)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    <Icon name="paragraph" size={12} />
+                  </span>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 1,
+                      padding: '0 4px',
+                      fontSize: 11,
+                      fontWeight: 600
+                    }}
+                  >
+                    H<Icon name="chevron-down" size={10} />
+                  </span>
+                  <span style={{ width: 1, height: 14, background: 'var(--line)', margin: '0 2px' }} />
+                  {['bold', 'italic', 'underline', 'strikethrough'].map((ic) => (
+                    <span
+                      key={ic}
+                      style={{
+                        width: 22,
+                        height: 22,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      <Icon name={ic} size={12} />
+                    </span>
+                  ))}
+                  <span style={{ width: 1, height: 14, background: 'var(--line)', margin: '0 2px' }} />
+                  {['palette', 'highlighter'].map((ic) => (
+                    <span
+                      key={ic}
+                      style={{
+                        width: 22,
+                        height: 22,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      <Icon name={ic} size={12} />
+                    </span>
+                  ))}
+                  <span style={{ width: 1, height: 14, background: 'var(--line)', margin: '0 2px' }} />
+                  <span
+                    style={{
+                      width: 24,
+                      height: 22,
+                      borderRadius: 5,
+                      background: 'var(--accent-soft)',
+                      color: 'var(--accent)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    <Icon name="align-left" size={12} />
+                  </span>
+                  {[
+                    'align-center',
+                    'align-right',
+                    'indent',
+                    'outdent',
+                    'list',
+                    'list-ordered',
+                    'check-square',
+                    'quote',
+                    'link',
+                    'image',
+                    'scribble',
+                    'table'
+                  ].map((ic) => (
+                    <span
+                      key={ic}
+                      style={{
+                        width: 22,
+                        height: 22,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      <Icon name={ic} size={12} />
+                    </span>
+                  ))}
+                </div>
+
+                {/* Body Prose */}
+                <div style={{ fontSize: 12.5, lineHeight: 1.6, color: 'var(--ink)' }}>
+                  <p style={{ margin: '0 0 9px' }}>
+                    <strong>What is Knowledger?</strong> Knowledger is a quiet workspace where you can
+                    research and write side by side—everything saved privately on your device.
+                  </p>
+                  <p style={{ margin: '0 0 10px', color: 'var(--ink)' }}>
+                    Try out these interactive steps to explore your workspace:
+                  </p>
+
+                  {/* Interactive Checklist */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {DEMO_CHECKLIST.map((item, idx) => {
+                      const isChecked = !!demoChecked[item.id];
+                      return (
+                        <label
+                          key={item.id}
+                          onClick={() => toggleDemoCheck(item.id)}
+                          className={idx >= 2 ? 'hidden md:flex' : 'flex'}
+                          style={{
+                            alignItems: 'flex-start',
+                            gap: 8,
+                            cursor: 'pointer',
+                            userSelect: 'none'
+                          }}
+                        >
+                          <span
+                            role="checkbox"
+                            aria-checked={isChecked}
+                            style={{
+                              width: 14,
+                              height: 14,
+                              marginTop: 3,
+                              borderRadius: 4,
+                              border: isChecked
+                                ? '1.5px solid var(--accent)'
+                                : '1.5px solid var(--line-strong)',
+                              background: isChecked ? 'var(--accent)' : 'var(--bg)',
+                              color: '#ffffff',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                              transition: 'background 0.14s ease, border-color 0.14s ease'
+                            }}
+                          >
+                            {isChecked && <Icon name="check" size={10} />}
+                          </span>
+                          <span
+                            style={{
+                              textDecoration: isChecked ? 'line-through' : 'none',
+                              color: isChecked ? 'var(--mute)' : 'var(--ink)'
+                            }}
+                          >
+                            <strong>{item.lead}</strong> {item.body}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Attached References & Quotes */}
+                <div
+                  className="hidden md:block"
+                  style={{
+                    marginTop: 16,
+                    paddingTop: 12,
+                    borderTop: '1px solid var(--line)'
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 600,
+                      color: 'var(--mute)',
+                      letterSpacing: isHindi ? '0' : '0.05em',
+                      textTransform: 'uppercase',
+                      marginBottom: 8
+                    }}
+                  >
+                    {t.attachedEvidence}
+                  </div>
+                  <div
+                    style={{
+                      border: '1px solid var(--line)',
+                      background: 'var(--surface)',
+                      borderRadius: 8,
+                      padding: '10px 12px',
+                      fontSize: 12,
+                      lineHeight: 1.55,
+                      color: 'var(--ink)'
+                    }}
+                  >
+                    &ldquo;Note-taking is the practice of recording information from different sources to
+                    help organize and synthesize thoughts for writing, learning, and projects.&rdquo;
+                    <div style={{ marginTop: 6, fontSize: 11, fontWeight: 500, color: 'var(--accent)' }}>
+                      Note-taking · https://en.wikipedia.org/wiki/Note-taking
                     </div>
                   </div>
-                ))}
+                </div>
               </div>
             </div>
+
+            {/* Right Research Browser Sidebar */}
+            {demoResearchOpen && (
+              <aside
+                className="hidden lg:flex flex-col"
+                style={{
+                  width: 288,
+                  flexShrink: 0,
+                  borderLeft: '1px solid var(--line)',
+                  background: 'var(--bg)'
+                }}
+              >
+                {/* Research Search Bar */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '8px 10px',
+                    borderBottom: '1px solid var(--line)'
+                  }}
+                >
+                  <span style={{ color: 'var(--mute)', opacity: 0.45, display: 'inline-flex', gap: 2 }}>
+                    <Icon name="chevron-left" size={14} />
+                    <Icon name="chevron-right" size={14} />
+                  </span>
+                  <div
+                    style={{
+                      flex: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '5px 9px',
+                      borderRadius: 7,
+                      border: '1px solid var(--line)',
+                      background: 'var(--bg)',
+                      fontSize: 12,
+                      color: 'var(--ink)'
+                    }}
+                  >
+                    <Icon name="search" size={12} style={{ color: 'var(--mute)' }} />
+                    <span>Note-taking</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDemoResearchOpen(false)}
+                    aria-label={t.cancel}
+                    style={{ color: 'var(--mute)', padding: 3, display: 'inline-flex' }}
+                  >
+                    <Icon name="panel-right-close" size={14} />
+                  </button>
+                </div>
+
+                {/* Research Article Body */}
+                <div style={{ padding: '16px 16px 20px', fontSize: 12, lineHeight: 1.65, color: 'var(--ink)' }}>
+                  <div
+                    style={{
+                      fontSize: 18,
+                      fontWeight: 700,
+                      letterSpacing: '-0.02em',
+                      marginBottom: 5,
+                      color: 'var(--ink)'
+                    }}
+                  >
+                    Note-taking
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                      flexWrap: 'wrap',
+                      fontSize: 10.5,
+                      color: 'var(--mute)',
+                      marginBottom: 14
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Icon name="book-open" size={11} />
+                      <span>{t.wikipediaReader}</span>
+                      <span aria-hidden="true">·</span>
+                      <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>wikipedia.org</strong>
+                    </span>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 3,
+                        color: 'var(--accent)',
+                        fontWeight: 500
+                      }}
+                    >
+                      <span>{t.openOriginal}</span>
+                      <Icon name="external-link" size={10} />
+                    </span>
+                  </div>
+
+                  <p style={{ margin: '0 0 12px' }}>
+                    Note-taking is the practice of recording information from different sources and
+                    platforms. By taking notes, the writer records the essence of the information, freeing
+                    their mind from having to recall everything.
+                  </p>
+                  <p style={{ margin: '0 0 12px' }}>
+                    Notes are commonly drawn from a transient source, such as discussions, lectures, or
+                    online articles. People take notes to organize, synthesize, and structure their
+                    thoughts for writing, studying, and project planning.
+                  </p>
+                  <p style={{ margin: 0 }}>
+                    Modern digital note-taking allows writers to connect disparate ideas, organize
+                    thoughts into clear headings and tables, and build a lasting personal knowledge base
+                    with citations and visual sketches.
+                  </p>
+                </div>
+              </aside>
+            )}
+            {/* Subtle bottom fade on mobile to keep demo card crisp and proportional */}
+            <div
+              aria-hidden="true"
+              className="md:hidden pointer-events-none absolute inset-x-0 bottom-0 h-10"
+              style={{
+                background: 'linear-gradient(to top, var(--bg) 15%, transparent 100%)'
+              }}
+            />
           </div>
         </div>
       </section>
@@ -522,7 +1033,7 @@ export function LandingPage({
         >
           {[
             { icon: 'edit', title: t.featEditorTitle, desc: t.featEditorDesc },
-            { icon: 'compass', title: t.featWikiTitle, desc: t.featWikiDesc },
+            { icon: 'browser-search', title: t.featWikiTitle, desc: t.featWikiDesc },
             { icon: 'image', title: t.featMediaTitle, desc: t.featMediaDesc },
             { icon: 'table', title: t.featTableTitle, desc: t.featTableDesc },
             { icon: 'download', title: t.featExportTitle, desc: t.featExportDesc },

@@ -18,8 +18,9 @@
   --btn-pri-hover: #27272a;
   --btn-pri-ink: #ffffff;
   --hl: rgba(62, 84, 211, 0.15);
-  --primary: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
-  --ui: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --primary: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --ui: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   --radius: 10px;
   --shadow-sm: none;
@@ -1320,6 +1321,22 @@ mark {
   }
   to {
     transform: rotate(360deg);
+  }
+}
+
+.k-loader {
+  display: inline-block;
+  border-radius: 999px;
+  border-style: solid;
+  border-color: var(--line-strong);
+  border-top-color: var(--accent);
+  animation: spin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-loader {
+    animation-duration: 1.8s;
   }
 }
 

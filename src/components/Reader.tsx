@@ -8,8 +8,9 @@ interface ReaderProps {
   language: AppLanguage;
   scrap: ScrapItem[];
   onSel: (sel: SelectionState | null) => void;
-  onNavigateWikiTitle?: (title: string) => void;
+  onNavigateWikiTitle?: (title: string, wikiLang?: AppLanguage) => void;
   isLoading?: boolean;
+  loadingLabel?: string;
 }
 
 export function Reader({
@@ -18,7 +19,8 @@ export function Reader({
   scrap,
   onSel,
   onNavigateWikiTitle,
-  isLoading = false
+  isLoading = false,
+  loadingLabel
 }: ReaderProps) {
   const t = TRANSLATIONS[language] || TRANSLATIONS.en;
   const [hiddenUrls, setHiddenUrls] = useState<Record<string, boolean>>({});
@@ -27,19 +29,7 @@ export function Reader({
   useEffect(() => {
     setHiddenUrls({});
     setExpandAllSections(false);
-  }, [article.id]);
-
-  // Load full Wikipedia sections automatically if the initial article is only the starter stub
-  useEffect(() => {
-    if (
-      onNavigateWikiTitle &&
-      (!article.source || article.source === 'wikipedia') &&
-      (!article.sections || article.sections.length === 0) &&
-      article.id === 'cuneiform'
-    ) {
-      onNavigateWikiTitle(article.title);
-    }
-  }, [article.id]);
+  }, [article.id, article.lang]);
 
   const renderParagraph = (text: string, pIndex: number) => {
     const matchingScraps = scrap.filter((s) => s.text && text.includes(s.text));
@@ -121,9 +111,10 @@ export function Reader({
     const anchor = (e.target as HTMLElement)?.closest('a');
     if (!anchor) return;
     const wikiTitle = anchor.getAttribute('data-wiki-title');
+    const wikiLang = (anchor.getAttribute('data-wiki-lang') as AppLanguage | null) || article.lang || language;
     if (wikiTitle && onNavigateWikiTitle) {
       e.preventDefault();
-      onNavigateWikiTitle(wikiTitle);
+      onNavigateWikiTitle(wikiTitle, wikiLang);
     }
   };
 
@@ -133,11 +124,24 @@ export function Reader({
         className="reader"
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}
       >
-        <div style={{ textAlign: 'center', color: 'var(--mute)' }}>
-          <div style={{ animation: 'spin 1.2s linear infinite', display: 'inline-block' }}>
-            <Icon name="compass" size={28} />
-          </div>
-          <div style={{ marginTop: 12, fontSize: 13 }}>{t.fetchingDatabase}</div>
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 12,
+            textAlign: 'center',
+            color: 'var(--mute)'
+          }}
+        >
+          <span
+            className="k-loader"
+            style={{ width: 26, height: 26, borderWidth: 2.5 }}
+            aria-hidden="true"
+          />
+          <div style={{ fontSize: 13 }}>{loadingLabel || t.fetchingDatabase}</div>
         </div>
       </div>
     );
@@ -152,9 +156,22 @@ export function Reader({
       ? t.sourceOpenAlex
       : t.wikipediaReader;
 
+  const wikiDomain =
+    article.lang && article.lang !== 'en' && !article.isTranslated
+      ? `${article.lang}.wikipedia.org`
+      : 'wikipedia.org';
+
+  const domainText =
+    article.source === 'archive'
+      ? 'archive.org'
+      : article.source === 'openalex'
+      ? 'openalex.org'
+      : wikiDomain;
+
   return (
     <div
       className="reader"
+      dir={language === 'ar' ? 'rtl' : 'ltr'}
       onContextMenu={(e) => e.preventDefault()}
       onMouseUp={handleSelection}
       onTouchEnd={handleSelection}
@@ -162,37 +179,24 @@ export function Reader({
     >
       <h1>{article.title}</h1>
       {article.subtitle && (
-        <div style={{ fontSize: 13, color: 'var(--ink)', opacity: 0.8, marginBottom: 6, fontFamily: 'var(--ui)' }}>
+        <div
+          style={{
+            fontSize: 13,
+            color: 'var(--mute)',
+            marginBottom: 6,
+            fontFamily: 'var(--ui)'
+          }}
+        >
           {article.subtitle}
         </div>
       )}
 
-      <div className="src" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <div className="src" style={{ justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <Icon name="book-open" size={14} />
           <span>{sourceLabel}</span>
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              padding: '2px 7px',
-              borderRadius: 6,
-              background:
-                article.source === 'archive'
-                  ? 'var(--pastel-rose)'
-                  : article.source === 'openalex'
-                  ? 'var(--pastel-mint)'
-                  : 'var(--pastel-yellow)',
-              color: 'var(--ink)',
-              border: '1.75px solid var(--ink-border)'
-            }}
-          >
-            {article.source === 'archive'
-              ? 'archive.org'
-              : article.source === 'openalex'
-              ? 'openalex.org'
-              : 'wikipedia.org'}
-          </span>
+          <span aria-hidden="true">·</span>
+          <span style={{ fontWeight: 600, color: 'var(--ink)' }}>{domainText}</span>
         </div>
 
         {article.url && (

@@ -47,7 +47,7 @@ const useWide = () => {
 };
 
 const DEFAULT_USER_PROFILE: UserProfile = {
-  name: '',
+  name: 'Unknown User',
   email: '',
   profession: 'Researcher',
   title: 'Researcher',
@@ -244,10 +244,13 @@ export default function App() {
     else if (bytesProfile > 0) setDbBytes(bytesProfile);
   };
 
-  // Resume session from landing page without altering notes/data
+  // Open notepad directly from landing page (skipping onboarding by default)
   const handleOpenNotepad = () => {
+    setHasOnboarded(true);
+    setView('note');
+    setScreen('home');
     setAppStage('app');
-    saveMetaToDb({ loggedOut: false }).then((bytes) => {
+    saveMetaToDb({ onboardingDone: true, loggedOut: false }).then((bytes) => {
       if (bytes > 0) setDbBytes(bytes);
     });
   };
@@ -802,9 +805,9 @@ export default function App() {
     </div>
   );
 
-  // Floating Action Button: mobile only, single pencil icon, never rendered inside editor
+  // Floating Action Button: mobile only, single pencil icon, hidden inside editor and settings
   const renderFloatingNewButton = () => {
-    if (wide || screen === 'editor') return null;
+    if (wide || screen === 'editor' || screen === 'account') return null;
 
     return (
       <button
@@ -1161,7 +1164,7 @@ export default function App() {
               onClick={() => setOpenResearch(!openResearch)}
               title={t.researchBrowser}
             >
-              <Icon name="compass" size={15} />
+              <Icon name="browser-search" size={15} />
               <span>{t.researchBrowser}</span>
             </button>
           </div>
@@ -1573,7 +1576,7 @@ export default function App() {
             </p>
             <div style={{ marginTop: 12 }}>
               <button type="button" className="btn pri" style={{ width: '100%', justifyContent: 'center' }}>
-                <Icon name="compass" size={15} />
+                <Icon name="browser-search" size={15} />
                 <span>{t.researchBrowser}</span>
               </button>
             </div>
@@ -1600,7 +1603,7 @@ export default function App() {
           className={mobileDrawer !== 'closed' ? 'on' : ''}
           onClick={() => setMobileDrawer((prev) => (prev === 'closed' ? 'half' : 'closed'))}
         >
-          <Icon name="compass" size={20} />
+          <Icon name="browser-search" size={20} />
           <span>{t.research}</span>
         </button>
 
@@ -1677,7 +1680,7 @@ export default function App() {
     <div style={{ height: '100%', position: 'relative', overflow: 'hidden' }}>
       {screen === 'editor' ? renderMobileEditor() : renderMobileHome()}
 
-      {mobileDrawer === 'closed' && screen !== 'editor' && renderFloatingNewButton()}
+      {mobileDrawer === 'closed' && screen !== 'editor' && screen !== 'account' && renderFloatingNewButton()}
 
       {mobileDrawer !== 'closed' && (
         <div

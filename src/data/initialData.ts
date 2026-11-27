@@ -3,6 +3,10 @@ import { Article, Note, ScrapItem } from '../types';
 export const DEFAULT_ARTICLE: Article = {
   id: 'Note-taking',
   title: 'Note-taking',
+  source: 'wikipedia',
+  lang: 'en',
+  canonicalWikiTitle: 'Note-taking',
+  canonicalWikiLang: 'en',
   url: 'https://en.wikipedia.org/wiki/Note-taking',
   thumbnail:
     'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/A_student_taking_notes.jpg/640px-A_student_taking_notes.jpg',

@@ -2681,7 +2681,7 @@ export function NoteView({
                 title={t.researchBrowser}
                 aria-label={t.researchBrowser}
               >
-                <Icon name="compass" size={17} />
+                <Icon name="browser-search" size={17} />
               </button>
             )}
           </div>

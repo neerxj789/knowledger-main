@@ -23,7 +23,7 @@ export interface LoadedAppData {
 }
 
 const DEFAULT_PROFILE: UserProfile = {
-  name: '',
+  name: 'Unknown User',
   email: '',
   profession: 'Researcher',
   title: 'Researcher',
@@ -152,7 +152,9 @@ export async function initSqliteDb(): Promise<LoadedAppData> {
               initialProfile = {
                 ...DEFAULT_PROFILE,
                 ...parsed,
-                profession: parsed.profession || parsed.title || 'Researcher'
+                name: (parsed.name && String(parsed.name).trim()) || 'Unknown User',
+                profession: parsed.profession || parsed.title || 'Researcher',
+                title: parsed.title || parsed.profession || 'Researcher'
               };
             }
             const lsLang = localStorage.getItem('knowledger_lang') as AppLanguage | null;
@@ -222,14 +224,23 @@ export async function initSqliteDb(): Promise<LoadedAppData> {
     // Safe fallback reading localStorage if WASM failed
     let notes = NOTES0;
     let scrap = SCRAP0;
-    let profile = { ...DEFAULT_PROFILE, name: 'Scholar' };
+    let profile = { ...DEFAULT_PROFILE };
     try {
       const n = localStorage.getItem('knowledger_notes');
       if (n) notes = JSON.parse(n);
       const s = localStorage.getItem('knowledger_scrap');
       if (s) scrap = JSON.parse(s);
       const p = localStorage.getItem('knowledger_profile');
-      if (p) profile = { ...profile, ...JSON.parse(p) };
+      if (p) {
+        const parsed = JSON.parse(p);
+        profile = {
+          ...profile,
+          ...parsed,
+          name: (parsed.name && String(parsed.name).trim()) || 'Unknown User',
+          profession: parsed.profession || parsed.title || 'Researcher',
+          title: parsed.title || parsed.profession || 'Researcher'
+        };
+      }
     } catch {}
     const normalizedNotes = notes.map((note) => ({
       ...note,
@@ -259,7 +270,14 @@ export async function initSqliteDb(): Promise<LoadedAppData> {
   const profRes = db.exec('SELECT data FROM profile WHERE id = 1');
   if (profRes.length > 0 && profRes[0].values.length > 0) {
     try {
-      profile = { ...DEFAULT_PROFILE, ...JSON.parse(String(profRes[0].values[0][0])) };
+      const parsed = JSON.parse(String(profRes[0].values[0][0]));
+      profile = {
+        ...DEFAULT_PROFILE,
+        ...parsed,
+        name: (parsed.name && String(parsed.name).trim()) || 'Unknown User',
+        profession: parsed.profession || parsed.title || 'Researcher',
+        title: parsed.title || parsed.profession || 'Researcher'
+      };
     } catch {}
   }
 
