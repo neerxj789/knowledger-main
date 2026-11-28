@@ -3,18 +3,341 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Knowledger — Research and write, side by side</title>
-    <meta name="description" content="A quiet workspace for deep thinking. Search Wikipedia, academic papers, and the Internet Archive right next to your notes—saved privately on your device." />
-    <meta property="og:title" content="Knowledger — Research and write, side by side" />
-    <meta property="og:description" content="A quiet workspace for deep thinking. Search Wikipedia, academic papers, and the Internet Archive right next to your notes—saved privately on your device." />
+
+    <!-- Primary SEO Metadata -->
+    <title>Knowledger — Research and Write, Side by Side</title>
+    <meta
+      name="description"
+      content="Research Wikipedia, OpenAlex papers, and Internet Archive beside a private offline-first notepad. Clip quotes and export to DOCX, PDF, or Markdown."
+    />
+    <meta
+      name="keywords"
+      content="Knowledger, research notepad, offline note taking app, side by side research browser, Wikipedia reader, OpenAlex academic papers, Internet Archive research, private SQLite notes, citation scrapbook, export DOCX Markdown PDF"
+    />
+    <meta name="author" content="Knowledger" />
+    <meta name="application-name" content="Knowledger" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta
+      name="googlebot"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta name="bingbot" content="index, follow" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+
+    <!-- Manifest & AI Discovery (AEO / GEO) -->
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="alternate" type="text/plain" title="LLMs.txt — AI Documentation" href="/llms.txt" />
+    <link rel="alternate" type="text/plain" title="LLMs-Full.txt — Full Reference" href="/llms-full.txt" />
+
+    <!-- Favicon & App Icons -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <!-- OpenGraph Social Cards -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Knowledger" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="/" />
+    <meta property="og:title" content="Knowledger — Research and Write, Side by Side" />
+    <meta
+      property="og:description"
+      content="Research Wikipedia, OpenAlex papers, and Internet Archive beside a private offline-first notepad. Clip quotes and export to DOCX, PDF, or Markdown."
+    />
+    <meta property="og:image" content="/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="900" />
+    <meta
+      property="og:image:alt"
+      content="Knowledger workspace displaying rich-text research notes alongside a live Wikipedia article reader"
+    />
+
+    <!-- Twitter / X Social Cards -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Knowledger — Research and Write, Side by Side" />
+    <meta
+      name="twitter:description"
+      content="Research Wikipedia, OpenAlex papers, and Internet Archive beside a private offline-first notepad. Clip quotes and export to DOCX, PDF, or Markdown."
+    />
+    <meta name="twitter:image" content="/og-image.jpg" />
+    <meta
+      name="twitter:image:alt"
+      content="Knowledger workspace displaying rich-text research notes alongside a live Wikipedia article reader"
+    />
+
+    <!-- Schema.org Structured Data (SEO + AEO + GEO) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "@id": "/#webapp",
+            "name": "Knowledger",
+            "alternateName": "Knowledger Research Notepad",
+            "description": "A quiet, offline-first research notepad and knowledge workspace where you can search Wikipedia, OpenAlex academic papers, and the Internet Archive right alongside your notes—saved privately on your device.",
+            "applicationCategory": "ProductivityApplication",
+            "applicationSubCategory": "Research Notepad & Knowledge Workspace",
+            "operatingSystem": "All",
+            "browserRequirements": "Requires a modern web browser with JavaScript and IndexedDB support.",
+            "isAccessibleForFree": true,
+            "inLanguage": ["en", "hi", "es", "fr", "de", "it", "pt", "ja", "ko", "zh", "ar", "ru"],
+            "image": "/og-image.jpg",
+            "screenshot": "/og-image.jpg",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "featureList": [
+              "Distraction-free rich-text note editor with headings, quotes, tables, checklists, and smart-contrast highlights",
+              "Unified side-by-side Research Browser querying Wikipedia, OpenAlex academic papers, and the Internet Archive",
+              "Collapsible Scrapbook for clipping quotes, highlights, and source citations straight into notes",
+              "Image uploads with left/center/right alignment, resize, crop, and freehand ink sketch canvas",
+              "Private local-first storage via in-browser SQLite and IndexedDB with full offline access",
+              "Export individual notes to DOCX, DOC, PDF, Markdown, or HTML, or back up all notes as a ZIP archive",
+              "Full multilingual interface and research translation across 12 languages"
+            ],
+            "publisher": {
+              "@id": "/#organization"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "/#website",
+            "name": "Knowledger",
+            "description": "Research and write, side by side. Private offline-first research notepad with integrated Wikipedia, OpenAlex, and Internet Archive browser.",
+            "inLanguage": "en",
+            "publisher": {
+              "@id": "/#organization"
+            }
+          },
+          {
+            "@type": "Organization",
+            "@id": "/#organization",
+            "name": "Knowledger",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "/icon-512.png",
+              "width": 512,
+              "height": 512
+            }
+          },
+          {
+            "@type": "HowTo",
+            "@id": "/#howto",
+            "name": "How to research and write cited notes side by side in Knowledger",
+            "description": "Use Knowledger to search open knowledge databases, save quotes to your scrapbook, and export formatted notes without leaving one workspace.",
+            "step": [
+              {
+                "@type": "HowToStep",
+                "position": 1,
+                "name": "Open the Notepad",
+                "text": "Launch Knowledger directly in your browser with no account required; your workspace initializes a private local SQLite database on your device."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 2,
+                "name": "Search Wikipedia, OpenAlex, and Internet Archive",
+                "text": "Use the side-by-side Research Browser to search Wikipedia articles, OpenAlex scholarly papers, and Internet Archive texts simultaneously."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 3,
+                "name": "Highlight and Clip Quotes to Scrapbook",
+                "text": "Select any passage in an article to save it to your collapsible Scrapbook, translate it into your language, or insert it directly into your note as an attributed blockquote."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 4,
+                "name": "Format and Export Your Research",
+                "text": "Organize your document with headings, tables, checklists, aligned images, and freehand sketches, then export to DOCX, PDF, Markdown, HTML, or a full ZIP backup."
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What is Knowledger?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Knowledger is a free, private, offline-first research notepad that pairs a distraction-free rich-text editor with an integrated Research Browser for Wikipedia, OpenAlex academic papers, and the Internet Archive."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is Knowledger private and does it work offline?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Every note, scrapbook clipping, image, and sketch is saved locally on your device using an in-browser SQLite database persisted to IndexedDB—with no required sign-up, no cloud tracking, and full offline reading and editing."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Which research sources can I search inside Knowledger?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Knowledger searches Wikipedia (full reader view with sections, infoboxes, and images), OpenAlex (academic papers, authors, abstracts, and citation counts), and the Internet Archive (books and archival texts) simultaneously from one search bar."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do I save quotes and citations into my notes?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Select any text inside the Research Browser to save it to your collapsible Scrapbook grouped by note or General Highlights, then insert it directly into your writing as an attributed blockquote or turn it into a new note."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What export formats does Knowledger support?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "You can export individual notes as DOCX, DOC, PDF, Markdown (.md), or HTML, or download your entire notebook as a single ZIP archive containing both plain text (.txt) and Word (.docx) files with embedded images and sketches."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Which languages does Knowledger support?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Knowledger supports 12 languages—English, Hindi, Spanish, French, German, Italian, Portuguese, Japanese, Korean, Chinese, Arabic, and Russian—translating the interface, Research Browser start page, Wikipedia lookups, and selected passages."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500&family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Static Semantic Content inside #root for 100% Search Engine, AI Chatbot, & Non-JS Crawlability (seamlessly replaced when React mounts) -->
+    <div id="root">
+      <div style="max-width:960px;margin:0 auto;padding:32px 24px;font-family:'DM Sans',system-ui,sans-serif;color:#111111;line-height:1.6;">
+        <header style="display:flex;justify-content:space-between;align-items:center;padding-bottom:20px;border-bottom:1px solid #e5e5e5;">
+          <strong>Knowledger</strong>
+          <nav aria-label="Primary">
+            <a href="#features" style="margin-right:16px;color:#111111;">Features</a>
+            <a href="#workspace-demo" style="margin-right:16px;color:#111111;">Research Browser</a>
+            <a href="#faq" style="margin-right:16px;color:#111111;">FAQ</a>
+            <a href="/llms.txt" style="color:#111111;">AI Documentation</a>
+          </nav>
+        </header>
+
+        <main>
+          <section style="padding:40px 0 28px;">
+            <p style="font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#1a67e0;">
+              NOTES + RESEARCH · 100% PRIVATE
+            </p>
+            <h1 style="font-size:44px;line-height:1.1;margin:8px 0 16px;">
+              Research and write, side by side.
+            </h1>
+            <p style="font-size:18px;color:#4a4a4a;max-width:640px;">
+              A quiet workspace for deep thinking. Search Wikipedia, academic papers, and the Internet Archive right next to your notes—saved privately on your device.
+            </p>
+          </section>
+
+          <section id="workspace-demo" style="padding:20px 0;">
+            <h2>Interactive Side-by-Side Research Notepad</h2>
+            <p>
+              Knowledger pairs a full rich-text document editor with an integrated Research Browser so students, academic researchers, and writers never lose focus switching tabs.
+            </p>
+            <img
+              src="/og-image.jpg"
+              alt="Knowledger workspace displaying rich-text research notes alongside a live Wikipedia article reader"
+              width="1200"
+              height="900"
+              style="max-width:100%;height:auto;border-radius:12px;border:1px solid #e5e5e5;"
+            />
+            <ul>
+              <li><strong>Click to type:</strong> Write freely or select text to reveal a compact formatting and instant translation toolbar.</li>
+              <li><strong>Rich formatting:</strong> Headings, bold, italics, blockquotes, links, ink colors, and contrast-aware highlights.</li>
+              <li><strong>Insert tables &amp; tasks:</strong> Editable tables with row/column controls plus inline interactive checklists.</li>
+              <li><strong>Upload photos &amp; scribbles:</strong> Embed aligned, resizable photos or draw diagrams on an ink canvas.</li>
+              <li><strong>Unified Research Pane:</strong> Search Wikipedia, OpenAlex academic papers, and the Internet Archive beside your notes and clip quotes into your Scrapbook.</li>
+              <li><strong>Export anytime:</strong> Export notes to DOCX, DOC, PDF, Markdown, or HTML, or back up your full library as a ZIP archive (TXT + DOCX).</li>
+            </ul>
+          </section>
+
+          <section id="features" style="padding:24px 0;">
+            <h2>Everything you need for focused research and writing</h2>
+            <p>Built for students, researchers, writers, and curious minds who want fast tools without clutter.</p>
+
+            <article>
+              <h3>Distraction-Free Writing</h3>
+              <p>Format headings, quotes, lists, and highlights cleanly on desktop or mobile without toolbar clutter.</p>
+            </article>
+            <article>
+              <h3>Unified Research Pane</h3>
+              <p>Search Wikipedia, OpenAlex papers, and the Internet Archive at once, and clip quotes straight into your notes.</p>
+            </article>
+            <article>
+              <h3>Images &amp; Freehand Sketches</h3>
+              <p>Drop in reference photos or draw quick diagrams on an interactive ink canvas.</p>
+            </article>
+            <article>
+              <h3>Structured Tables &amp; Checklists</h3>
+              <p>Organize data with clean editable tables and interactive task lists that save as you type.</p>
+            </article>
+            <article>
+              <h3>Export Anywhere</h3>
+              <p>Download individual notes as DOCX, PDF, Markdown, or HTML, or back up your entire library in one ZIP file.</p>
+            </article>
+            <article>
+              <h3>Private by Default</h3>
+              <p>Everything stays on your device in local SQLite storage. No accounts, no cloud tracking, and full offline access.</p>
+            </article>
+          </section>
+
+          <section id="faq" style="padding:24px 0;">
+            <h2>Frequently Asked Questions</h2>
+            <dl>
+              <dt><strong>What is Knowledger?</strong></dt>
+              <dd>Knowledger is a free, private, offline-first research notepad that pairs a distraction-free rich-text editor with an integrated Research Browser for Wikipedia, OpenAlex academic papers, and the Internet Archive.</dd>
+
+              <dt><strong>Is Knowledger private and does it work offline?</strong></dt>
+              <dd>Yes. Every note, scrapbook clipping, image, and sketch is saved locally on your device using an in-browser SQLite database persisted to IndexedDB—with no required sign-up, no cloud tracking, and full offline reading and editing.</dd>
+
+              <dt><strong>Which research sources can I search inside Knowledger?</strong></dt>
+              <dd>Knowledger searches Wikipedia (full reader view with sections, infoboxes, and images), OpenAlex (academic papers, authors, abstracts, and citation counts), and the Internet Archive (books and archival texts) simultaneously from one search bar.</dd>
+
+              <dt><strong>How do I save quotes and citations into my notes?</strong></dt>
+              <dd>Select any text inside the Research Browser to save it to your collapsible Scrapbook grouped by note or General Highlights, then insert it directly into your writing as an attributed blockquote or turn it into a new note.</dd>
+
+              <dt><strong>What export formats does Knowledger support?</strong></dt>
+              <dd>You can export individual notes as DOCX, DOC, PDF, Markdown (.md), or HTML, or download your entire notebook as a single ZIP archive containing both plain text (.txt) and Word (.docx) files with embedded images and sketches.</dd>
+
+              <dt><strong>Which languages does Knowledger support?</strong></dt>
+              <dd>Knowledger supports 12 languages—English, Hindi, Spanish, French, German, Italian, Portuguese, Japanese, Korean, Chinese, Arabic, and Russian—translating the interface, Research Browser start page, Wikipedia lookups, and selected passages.</dd>
+            </dl>
+          </section>
+        </main>
+
+        <footer id="privacy" style="padding-top:24px;border-top:1px solid #e5e5e5;font-size:14px;color:#555555;">
+          <h2>Start your workspace.</h2>
+          <p>Set up in seconds. Everything stays on your device. Knowledger · Saved on device.</p>
+        </footer>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

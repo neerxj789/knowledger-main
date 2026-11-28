@@ -151,6 +151,51 @@ export default function App() {
     document.documentElement.setAttribute('lang', language);
   }, [language]);
 
+  // Dynamic SEO & Social Card metadata sync (resolves absolute canonical, og:url, and og:image)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const origin = window.location.origin;
+    const canonicalUrl = `${origin}${window.location.pathname}`;
+    const absoluteOgImage = `${origin}/og-image.jpg`;
+
+    const setMeta = (selector: string, content: string) => {
+      const el = document.querySelector<HTMLMetaElement>(selector);
+      if (el) el.setAttribute('content', content);
+    };
+
+    let canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonicalLink) {
+      canonicalLink = document.createElement('link');
+      canonicalLink.rel = 'canonical';
+      document.head.appendChild(canonicalLink);
+    }
+    canonicalLink.setAttribute('href', canonicalUrl);
+
+    setMeta('meta[property="og:url"]', canonicalUrl);
+    setMeta('meta[property="og:image"]', absoluteOgImage);
+    setMeta('meta[name="twitter:image"]', absoluteOgImage);
+
+    let pageTitle = 'Knowledger — Research and Write, Side by Side';
+    if (appStage === 'app') {
+      if ((wide && view === 'scrap') || (!wide && screen === 'scrapbook')) {
+        pageTitle = `${t.scrapbook} — ${t.appName}`;
+      } else if ((wide && view === 'archive') || (!wide && screen === 'archive')) {
+        pageTitle = `${t.archivedNotes} — ${t.appName}`;
+      } else if ((wide && view === 'account') || (!wide && screen === 'account')) {
+        pageTitle = `${t.settings} — ${t.appName}`;
+      } else {
+        const currentNote = notes.find((n) => n.id === nid && !n.archived);
+        pageTitle = currentNote?.title
+          ? `${currentNote.title} — ${t.appName}`
+          : `${t.notes} — ${t.appName}`;
+      }
+    }
+
+    document.title = pageTitle;
+    setMeta('meta[property="og:title"]', pageTitle);
+    setMeta('meta[name="twitter:title"]', pageTitle);
+  }, [appStage, wide, view, screen, nid, notes, t.appName, t.scrapbook, t.archivedNotes, t.settings, t.notes]);
+
   // Sync font size
   useEffect(() => {
     const root = document.documentElement;

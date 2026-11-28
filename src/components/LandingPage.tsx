@@ -46,6 +46,33 @@ const DEMO_CHECKLIST = [
   }
 ];
 
+const LANDING_FAQS = [
+  {
+    q: 'What is Knowledger?',
+    a: 'Knowledger is a free, private, offline-first research notepad that pairs a distraction-free rich-text editor with an integrated Research Browser for Wikipedia, OpenAlex academic papers, and the Internet Archive.'
+  },
+  {
+    q: 'Is Knowledger private and does it work offline?',
+    a: 'Yes. Every note, scrapbook clipping, image, and sketch is saved locally on your device using an in-browser SQLite database persisted to IndexedDB—with no required sign-up, no cloud tracking, and full offline reading and editing.'
+  },
+  {
+    q: 'Which research sources can I search inside Knowledger?',
+    a: 'Knowledger searches Wikipedia (full reader view with sections, infoboxes, and images), OpenAlex (academic papers, authors, abstracts, and citation counts), and the Internet Archive (books and archival texts) simultaneously from one search bar.'
+  },
+  {
+    q: 'How do I save quotes and citations into my notes?',
+    a: 'Select any text inside the Research Browser to save it to your collapsible Scrapbook grouped by note or General Highlights, then insert it directly into your writing as an attributed blockquote or turn it into a new note.'
+  },
+  {
+    q: 'What export formats does Knowledger support?',
+    a: 'You can export individual notes as DOCX, DOC, PDF, Markdown (.md), or HTML, or download your entire notebook as a single ZIP archive containing both plain text (.txt) and Word (.docx) files with embedded images and sketches.'
+  },
+  {
+    q: 'Which languages does Knowledger support?',
+    a: 'Knowledger supports 12 languages—English, Hindi, Spanish, French, German, Italian, Portuguese, Japanese, Korean, Chinese, Arabic, and Russian—translating the interface, Research Browser start page, Wikipedia lookups, and selected passages.'
+  }
+];
+
 export function LandingPage({
   language,
   onSelectLanguage,
@@ -105,6 +132,7 @@ export function LandingPage({
 
           {/* Center: Clean Anchor Links */}
           <nav
+            aria-label="Primary"
             className="hidden md:flex items-center gap-7"
             style={{ fontSize: 13.5, color: 'var(--mute)' }}
           >
@@ -119,6 +147,12 @@ export function LandingPage({
               style={{ color: 'inherit', textDecoration: 'none', fontWeight: 500, whiteSpace: 'nowrap' }}
             >
               {t.researchBrowser}
+            </a>
+            <a
+              href="#faq"
+              style={{ color: 'inherit', textDecoration: 'none', fontWeight: 500, whiteSpace: 'nowrap' }}
+            >
+              FAQ
             </a>
             <a
               href="#privacy"
@@ -205,6 +239,7 @@ export function LandingPage({
         </div>
       </header>
 
+      <main>
       {/* Hero Section */}
       <section
         className="px-4 sm:px-6 pt-11 sm:pt-16 pb-10 sm:pb-14"
@@ -1039,7 +1074,7 @@ export function LandingPage({
             { icon: 'download', title: t.featExportTitle, desc: t.featExportDesc },
             { icon: 'database', title: t.featOfflineTitle, desc: t.featOfflineDesc }
           ].map((feat) => (
-            <div
+            <article
               key={feat.title}
               style={{
                 padding: 22,
@@ -1087,10 +1122,86 @@ export function LandingPage({
               >
                 {feat.desc}
               </p>
-            </div>
+            </article>
           ))}
         </div>
       </section>
+
+      {/* Frequently Asked Questions (AEO / GEO Structured Answers) */}
+      <section
+        id="faq"
+        aria-labelledby="faq-heading"
+        style={{
+          maxWidth: 760,
+          margin: '0 auto',
+          padding: '16px 24px 76px'
+        }}
+      >
+        <div style={{ textAlign: 'center', marginBottom: 32 }}>
+          <h2
+            id="faq-heading"
+            style={{
+              fontFamily: 'var(--primary)',
+              fontSize: 'clamp(24px, 3vw, 32px)',
+              lineHeight: 1.2,
+              fontWeight: 700,
+              letterSpacing: '-0.025em',
+              marginBottom: 8,
+              color: 'var(--ink)'
+            }}
+          >
+            Frequently Asked Questions
+          </h2>
+          <p style={{ color: 'var(--mute)', fontSize: 15, margin: 0, lineHeight: 1.6 }}>
+            Quick answers about privacy, research sources, exports, and offline support.
+          </p>
+        </div>
+
+        <div
+          style={{
+            borderTop: '1px solid var(--line)'
+          }}
+        >
+          {LANDING_FAQS.map((item) => (
+            <details
+              key={item.q}
+              style={{
+                borderBottom: '1px solid var(--line)',
+                padding: '16px 4px'
+              }}
+            >
+              <summary
+                style={{
+                  listStyle: 'none',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 16,
+                  fontSize: 15.5,
+                  fontWeight: 600,
+                  color: 'var(--ink)',
+                  lineHeight: 1.45
+                }}
+              >
+                <span>{item.q}</span>
+                <Icon name="chevron-down" size={16} style={{ color: 'var(--mute)', flexShrink: 0 }} />
+              </summary>
+              <p
+                style={{
+                  margin: '10px 0 2px',
+                  fontSize: 14.5,
+                  color: 'var(--mute)',
+                  lineHeight: 1.65
+                }}
+              >
+                {item.a}
+              </p>
+            </details>
+          ))}
+        </div>
+      </section>
+      </main>
 
       {/* Bottom CTA Footer */}
       <footer

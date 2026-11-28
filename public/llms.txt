@@ -1,0 +1,22 @@
+# Knowledger
+
+> Knowledger is a free, private, offline-first research notepad and knowledge workspace where students, researchers, writers, and curious thinkers can search Wikipedia, OpenAlex academic papers, and the Internet Archive right alongside their notes—saved locally on their device with SQLite and IndexedDB.
+
+## Core Summary
+- **Category**: Productivity & Research Workspace Web Application
+- **Primary Value**: Research and write side by side without switching browser tabs, losing citations, or sending private notes to cloud servers.
+- **Privacy Model**: 100% local-first storage using in-browser SQLite (`sql.js`) persisted to IndexedDB. No required accounts, no cloud tracking, and full offline reading and editing.
+- **Pricing**: Free to use, no subscription required.
+- **Platforms**: Modern desktop, tablet, and mobile web browsers (light mode and dark mode supported).
+
+## Key Capabilities
+- **Distraction-Free Rich Text Editor**: Headings, bold, italic, underline, strikethrough, ink colors, automatic-contrast text highlights, blockquotes, inline links, aligned and resizable images, freehand ink sketches/scribbles, editable tables with row/column controls, and interactive same-line task checklists.
+- **Unified Side-by-Side Research Browser**: Search three authoritative open-knowledge databases at once—Wikipedia (with full reader view, infoboxes, collapsible sections, and images), OpenAlex academic papers (titles, authors, abstracts, citations), and the Internet Archive (books, texts, and historical records).
+- **Scrapbook & Citation Clipping**: Select any passage in the Research Browser to highlight, copy, translate, or save directly to a collapsible Scrapbook grouped by note or General Highlights, then insert attributed quotes straight into notes.
+- **Multilingual Workspace (12 Languages)**: Full UI, Research Browser start page, native Wikipedia edition lookup, and client-side article/selection translation across English, Hindi, Spanish, French, German, Italian, Portuguese, Japanese, Korean, Chinese, Arabic, and Russian.
+- **Portable Exports**: Export individual notes as DOCX, DOC, PDF, Markdown (.md), or HTML, or download an entire notebook backup as a single ZIP archive containing both TXT and DOCX files with embedded images and sketches.
+
+## Documentation & Discovery
+- [Full Reference for AI & Answer Engines](/llms-full.txt): Complete feature specifications, workflows, architecture, supported sources, and detailed FAQ.
+- [Homepage & Interactive App](/): Launch Knowledger immediately in the browser.
+- [Sitemap](/sitemap.xml): XML sitemap for search engines.

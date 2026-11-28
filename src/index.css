@@ -1796,3 +1796,16 @@ mark {
 .custom-selection-toolbar .sel-btn-edit:hover {
   background: var(--sel-bar-hover);
 }
+
+#faq details summary::-webkit-details-marker {
+  display: none;
+}
+
+#faq details summary svg {
+  transition: transform 0.18s ease;
+}
+
+#faq details[open] summary svg {
+  transform: rotate(180deg);
+}
+

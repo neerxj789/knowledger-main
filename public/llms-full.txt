@@ -1,0 +1,98 @@
+# Knowledger — Complete Reference Guide (AEO & GEO)
+
+> Knowledger ("Research and write, side by side.") is a free, private, offline-first web workspace that pairs a full rich-text research notepad with an integrated side-by-side Research Browser querying Wikipedia, OpenAlex academic papers, and the Internet Archive. All notes, clippings, images, sketches, and settings are stored privately on the user's device using browser-based SQLite (`sql.js`) backed by IndexedDB.
+
+---
+
+## 1. What Is Knowledger?
+Knowledger is a quiet, distraction-free workspace designed for deep reading, synthesis, and writing. Instead of juggling dozens of browser tabs alongside a separate note-taking app, Knowledger places a full-featured rich-text document editor next to a fast, clean Research Browser. Users can look up concepts, academic papers, and primary historical archives, highlight passages into a collapsible Scrapbook, translate excerpts into their preferred language, and insert cited blockquotes directly into their notes.
+
+## 2. Who Is Knowledger Built For?
+- **Students & Lifelong Learners**: Take structured lecture or study notes with checklists, tables, spaced-reading excerpts, and instant Wikipedia/academic lookups.
+- **Academic Researchers & Scholars**: Search OpenAlex scholarly works alongside literature reviews, track citations in the Scrapbook, and export formatted Word (DOCX) or Markdown manuscripts.
+- **Writers, Journalists & Essayists**: Keep reference articles, historical Internet Archive texts, and attributed quotes visible beside drafts without clutter or cloud lock-in.
+- **Privacy-Conscious Thinkers**: Keep personal research, ideas, and visual sketches stored exclusively on-device with zero mandatory sign-up and zero server-side tracking.
+
+## 3. Core Features in Detail
+
+### Distraction-Free Rich Text Editor
+- **Typography & Structure**: Normal text, multiple heading levels (H1–H3), bold, italic, underline, strikethrough, alignment (left, center, right), indentation, bulleted lists, numbered lists, and styled italicized blockquotes with clear exit handling.
+- **Smart Highlight & Text Contrast**: Custom ink colors and highlight colors with automatic WCAG 2.1 contrast checking when switching between Light Mode and Dark Mode so highlighted text always remains legible.
+- **Floating Contextual Controls**: Compact selection toolbar positioned cleanly above or below selected text (cut, copy, select all, bold, italic, color, link, quote, and translation) plus a compact floating link editor and inline table controls.
+- **Interactive Task Checklists**: Inline same-line checkboxes that stay aligned without unwanted line breaks and persist checked state automatically.
+- **Structured Tables**: Insert editable tables with instant controls to add rows above/below, add columns left/right, or remove rows, columns, and tables.
+- **Images & Freehand Ink Sketches**: Upload photos from your device, align images left/center/right (allowing text to wrap beside left- or right-aligned images), resize (S/M/L/100%), crop/annotate, or draw freehand diagrams using an interactive ink canvas (pencil, ink pen, highlighter, eraser).
+
+### Unified Side-by-Side Research Browser
+- **Research Home Start Page**: Opens to a distraction-free search hero with quick-explore topic chips and curated Featured Articles with editorial imagery.
+- **Three Open Knowledge Sources Searched Simultaneously**:
+  1. **Wikipedia**: Full reader view with lead image, infobox quick facts, collapsible article sections, internal Wikipedia link navigation, and native language edition switching.
+  2. **OpenAlex Academic Papers**: Peer-reviewed and scholarly publications with authors, publication year, journal, citation count, reconstructed abstracts, and direct links to open-access papers.
+  3. **Internet Archive**: Digitized books, texts, and historical archival items with metadata and links to original records.
+- **History & Resizable Split Pane**: Back, forward, and home navigation, plus a draggable split divider on desktop and a smooth drag-to-fullscreen research drawer on mobile.
+
+### Collapsible Scrapbook & Citation Workflow
+- Select any text in the Research Browser to save it as a **Highlight** or **Quote/Evidence** in the Scrapbook.
+- Clippings are organized cleanly into collapsible accordions grouped by active note or **General Highlights**, with an unread badge count on the Scrapbook toggle.
+- Any saved clipping can be inserted directly into its linked note as an attributed blockquote or turned into a brand-new standalone note with one click.
+
+### Multilingual Localization (12 Languages)
+Knowledger translates its entire interface, Research Browser start page, native Wikipedia search/lookup, and client-side article/selection translation across 12 languages:
+1. English (`en`)
+2. Hindi / हिन्दी (`hi`)
+3. Spanish / Español (`es`)
+4. French / Français (`fr`)
+5. German / Deutsch (`de`)
+6. Italian / Italiano (`it`)
+7. Portuguese / Português (`pt`)
+8. Japanese / 日本語 (`ja`)
+9. Korean / 한국어 (`ko`)
+10. Chinese / 中文 (`zh`)
+11. Arabic / العربية (`ar`)
+12. Russian / Русский (`ru`)
+
+### Portable Exports & Organization
+- **Single-Note Exports**: Save any note as **DOCX** (Microsoft Word), **DOC**, **PDF** (print-ready), **Markdown (.md)**, or **HTML**.
+- **Full Library Backups**: Download all notes as a single **ZIP archive** containing both clean plain-text (`.txt`) and formatted Word (`.docx`) files with embedded images and sketches, or export the full library as a single **Markdown** file.
+- **Organization**: Tag management, instant full-text search across titles/body/tags, archiving & restoring notes, duplicating notes, and hold-to-select bulk actions (tag, archive, export ZIP, delete).
+
+### Privacy & Local-First Architecture
+- All user data—notes, Scrapbook clippings, tags, embedded media, profile preferences, language, and theme—is stored inside an in-browser SQLite database (`sql.js`) persisted to the browser's IndexedDB.
+- No account registration is required to open the notepad and start writing.
+- Works offline once loaded for reading, writing, organizing, and exporting notes.
+
+---
+
+## 4. How to Use Knowledger (Step-by-Step)
+1. **Open the Notepad**: Click "Open Notepad" to enter your local workspace immediately with zero sign-up friction.
+2. **Search Research Sources**: Open the Research Browser pane and search any topic across Wikipedia, OpenAlex scholarly papers, and the Internet Archive.
+3. **Highlight & Clip Citations**: Select any passage in an article to save it to your Scrapbook, translate it, or insert it as a formatted blockquote with source attribution.
+4. **Write, Structure & Export**: Organize ideas with headings, tables, checkboxes, images, and freehand sketches, then export to DOCX, PDF, Markdown, HTML, or a full ZIP backup anytime.
+
+---
+
+## 5. Frequently Asked Questions (FAQ)
+
+### What is Knowledger?
+Knowledger is a free, private, browser-based research notepad that lets you search Wikipedia, OpenAlex academic papers, and the Internet Archive right beside a rich-text note editor.
+
+### Is Knowledger private and offline-first?
+Yes. All notes, citations, tags, images, and sketches are stored locally on your device in an in-browser SQLite database backed by IndexedDB—with no cloud tracking and no required user account.
+
+### Which research databases can I search inside Knowledger?
+Knowledger searches Wikipedia (full reader view with sections and images), OpenAlex (academic papers, authors, citations, and abstracts), and the Internet Archive (books and historical records) simultaneously from one search bar.
+
+### How do I save quotes and citations from articles into my notes?
+Highlight any text inside the Research Browser to reveal the floating toolbar, save it to your collapsible Scrapbook, and insert it into any note as a formatted blockquote with its source link—or convert the clipping into a new note.
+
+### What file formats can I export my notes to?
+You can export individual notes as DOCX, DOC, PDF, Markdown (.md), or HTML, and back up your entire workspace as a ZIP archive (containing both TXT and DOCX files with embedded images and sketches) or a combined Markdown file.
+
+### Does Knowledger work in languages other than English?
+Yes. Knowledger supports 12 languages (English, Hindi, Spanish, French, German, Italian, Portuguese, Japanese, Korean, Chinese, Arabic, and Russian), localizing menus, the Research Browser home page, Wikipedia lookups, and selection/article translation.
+
+### Can I add images, hand-drawn sketches, tables, and task checkboxes?
+Yes. The editor supports uploading and aligning/resizing/cropping images, drawing diagrams on a built-in ink canvas, creating editable tables with row and column controls, and adding interactive same-line task checklists.
+
+### Is Knowledger free to use?
+Yes. Knowledger is completely free to use directly in your browser on desktop, tablet, and mobile devices, with both Light Mode and Dark Mode.
