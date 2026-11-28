@@ -67,6 +67,7 @@ export interface SelectionState {
   text: string;
   x: number;
   y: number;
+  bottom?: number;
 }
 
 export interface ToastState {

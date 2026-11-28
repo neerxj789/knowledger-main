@@ -516,8 +516,10 @@ export function exportNoteAsDoc(note: Note): void {
     body { font-family: 'DM Sans', Arial, sans-serif; font-size: 11.5pt; line-height: 1.6; color: #0a0a0a; }
     h1 { font-size: 22pt; font-weight: 600; color: #0a0a0a; margin-bottom: 6pt; }
     .meta { font-size: 10pt; color: #52525b; margin-bottom: 18pt; border-bottom: 1pt solid #e4e4e7; padding-bottom: 6pt; }
-    blockquote { border: 1pt solid #e4e4e7; background: #f7f7f8; padding: 8pt 12pt; margin: 12pt 0; color: #0a0a0a; }
-    table { border-collapse: collapse; width: 100%; margin: 12pt 0; }
+    blockquote { border: 1pt solid #e4e4e7; border-left: 2pt solid #a1a1aa; background: #f7f7f8; padding: 8pt 12pt; margin: 12pt 0; color: #0a0a0a; font-style: italic; }
+    blockquote::before { content: '“'; margin-right: 2pt; color: #52525b; }
+    blockquote::after { content: '”'; margin-left: 2pt; color: #52525b; }
+    table { border-collapse: collapse; width: 100%; margin: 12pt 0; clear: both; }
     th, td { border: 1pt solid #d4d4d8; padding: 6pt 10pt; text-align: left; }
     th { background: #f7f7f8; font-weight: 600; }
   </style>
@@ -615,13 +617,22 @@ export function exportNoteAsPdf(note: Note): void {
     }
     blockquote {
       border: 1px solid #e4e4e7;
-      border-radius: 8px;
-      background: #f7f7f8;
-      padding: 10px 16px;
+      border-radius: 10px;
+      background-color: #f7f7f8;
+      background-image: linear-gradient(#d4d4d8, #d4d4d8);
+      background-size: 2px calc(100% - 20px);
+      background-position: 12px center;
+      background-repeat: no-repeat;
+      padding: 11px 16px 11px 24px;
       margin: 16px 0;
+      font-style: italic;
     }
+    blockquote::before { content: '“'; margin-right: 2px; color: #52525b; }
+    blockquote::after { content: '”'; margin-left: 2px; color: #52525b; }
+    .note-img-wrap[data-align="left"], .scribble-wrap[data-align="left"] { float: left; width: 46%; margin: 6px 18px 12px 0; text-align: left; }
+    .note-img-wrap[data-align="right"], .scribble-wrap[data-align="right"] { float: right; width: 46%; margin: 6px 0 12px 18px; text-align: right; }
     img { max-width: 100%; height: auto; border-radius: 8px; margin: 14px 0; }
-    table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; clear: both; }
     th, td { border: 1px solid #d4d4d8; padding: 8px 12px; text-align: left; }
     th { background: #f7f7f8; font-weight: 600; }
     .footer {
@@ -726,9 +737,13 @@ export function exportNoteAsHtml(note: Note): void {
     h1 { font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 26pt; margin: 0 0 12px; letter-spacing: -0.02em; }
     .badge { display: inline-block; padding: 3px 10px; border-radius: 6px; background: rgba(62, 84, 211, 0.1); color: var(--accent); font-size: 12px; font-weight: 600; }
     .meta { display: flex; gap: 10px; align-items: center; color: var(--mute); font-size: 13px; margin-bottom: 24px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
-    blockquote { border: 1px solid var(--line); background: #f7f7f8; padding: 12px 18px; margin: 18px 0; border-radius: 8px; }
+    blockquote { border: 1px solid var(--line); border-radius: 10px; background-color: #f7f7f8; background-image: linear-gradient(#d4d4d8, #d4d4d8); background-size: 2px calc(100% - 20px); background-position: 12px center; background-repeat: no-repeat; padding: 11px 16px 11px 24px; margin: 18px 0; font-style: italic; }
+    blockquote::before { content: '“'; margin-right: 2px; color: var(--mute); }
+    blockquote::after { content: '”'; margin-left: 2px; color: var(--mute); }
+    .note-img-wrap[data-align="left"], .scribble-wrap[data-align="left"] { float: left; width: 46%; margin: 6px 18px 12px 0; text-align: left; }
+    .note-img-wrap[data-align="right"], .scribble-wrap[data-align="right"] { float: right; width: 46%; margin: 6px 0 12px 18px; text-align: right; }
     img { max-width: 100%; border-radius: 8px; }
-    table { width: 100%; border-collapse: collapse; margin: 18px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 18px 0; clear: both; }
     th, td { border: 1px solid #d4d4d8; padding: 8px 12px; text-align: left; }
     th { background: #f7f7f8; font-weight: 600; }
   </style>

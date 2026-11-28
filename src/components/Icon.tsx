@@ -199,6 +199,29 @@ export function Icon({ name, size = 18, className = '', style }: IconProps) {
     );
   }
 
+  if (name === 'check-square') {
+    return (
+      <span
+        className={`icon ${className}`.trim()}
+        style={{ width: size, height: size, ...style }}
+      >
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.85}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+          <polyline points="8 12.2 10.8 15 16 9.5" />
+        </svg>
+      </span>
+    );
+  }
+
   const KineticIcon = KINETIC_MAP[name];
   if (KineticIcon) {
     return (

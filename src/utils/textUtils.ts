@@ -22,6 +22,7 @@ export function stripHtmlForPreview(html: string, maxLength = 160): string {
   }
 
   const cleaned = normalized
+    .replace(/\u200B/g, '')
     .replace(/\u00a0/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -57,6 +58,7 @@ export function htmlToPlainText(html: string): string {
   }
 
   return normalized
+    .replace(/\u200B/g, '')
     .replace(/\u00a0/g, ' ')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')

@@ -9,6 +9,7 @@ import {
   SelectionState
 } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
+import { FEATURED_ARTICLE_IMAGES, RESEARCH_HOME_DATA } from '../data/researchHomeData';
 import { translateArticleClient } from '../utils/translateClient';
 import { Icon } from './Icon';
 import { Reader } from './Reader';
@@ -23,9 +24,9 @@ interface SearchResultItem {
 }
 
 interface ResearchBrowserProps {
-  currentArticle: Article;
+  currentArticle: Article | null;
   language: AppLanguage;
-  onSelectArticle: (article: Article) => void;
+  onSelectArticle: (article: Article | null) => void;
   scrap: ScrapItem[];
   onSel: (sel: SelectionState | null) => void;
   onClose?: () => void;
@@ -187,29 +188,31 @@ export function ResearchBrowser({
   isMobile = false
 }: ResearchBrowserProps) {
   const t = TRANSLATIONS[language] || TRANSLATIONS.en;
-  const [query, setQuery] = useState(currentArticle.title);
+  const homeCopy = RESEARCH_HOME_DATA[language] || RESEARCH_HOME_DATA.en;
+  const [query, setQuery] = useState(currentArticle?.title || '');
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [pendingSources, setPendingSources] = useState(0);
   const [showResultsDropdown, setShowResultsDropdown] = useState(false);
   const [isLoadingArticle, setIsLoadingArticle] = useState(false);
   const [loadingLabel, setLoadingLabel] = useState<string | undefined>(undefined);
+  const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({});
 
-  const [history, setHistory] = useState<Article[]>([currentArticle]);
+  const [history, setHistory] = useState<Array<Article | null>>([currentArticle]);
   const [historyIndex, setHistoryIndex] = useState(0);
 
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
   const searchReqIdRef = useRef(0);
   const langSyncReqIdRef = useRef(0);
-  const currentArticleRef = useRef(currentArticle);
+  const currentArticleRef = useRef<Article | null>(currentArticle);
   const containerRef = useRef<HTMLDivElement>(null);
 
   currentArticleRef.current = currentArticle;
 
   useEffect(() => {
-    setQuery(currentArticle.title);
-  }, [currentArticle.id, currentArticle.title, currentArticle.lang]);
+    setQuery(currentArticle?.title || '');
+  }, [currentArticle?.id, currentArticle?.title, currentArticle?.lang]);
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
@@ -221,7 +224,7 @@ export function ResearchBrowser({
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  const pushHistoryAndSelect = (art: Article) => {
+  const pushHistoryAndSelect = (art: Article | null) => {
     setHistory((prev) => {
       const next = prev.slice(0, historyIndex + 1);
       next.push(art);
@@ -234,7 +237,7 @@ export function ResearchBrowser({
   const replaceCurrentArticle = (art: Article) => {
     setHistory((prev) => {
       const next = [...prev];
-      if (next[historyIndex]) {
+      if (historyIndex >= 0 && historyIndex < next.length) {
         next[historyIndex] = art;
       } else {
         next.push(art);
@@ -242,6 +245,19 @@ export function ResearchBrowser({
       return next;
     });
     onSelectArticle(art);
+  };
+
+  const handleGoHome = () => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    if (searchAbortRef.current) searchAbortRef.current.abort();
+    setShowResultsDropdown(false);
+    setSearchResults([]);
+    setIsSearching(false);
+    setPendingSources(0);
+    setQuery('');
+    if (currentArticle !== null) {
+      pushHistoryAndSelect(null);
+    }
   };
 
   const fetchWithTimeout = async (url: string, parentSignal: AbortSignal, timeoutMs = 4500) => {
@@ -416,6 +432,7 @@ export function ResearchBrowser({
    */
   useEffect(() => {
     const art = currentArticleRef.current;
+    if (!art) return;
     const artLang = art.lang || 'en';
     if (artLang === language) return;
 
@@ -784,7 +801,7 @@ export function ResearchBrowser({
       const prevIdx = historyIndex - 1;
       setHistoryIndex(prevIdx);
       const prevArticle = history[prevIdx];
-      setQuery(prevArticle.title);
+      setQuery(prevArticle?.title || '');
       onSelectArticle(prevArticle);
     }
   };
@@ -795,7 +812,7 @@ export function ResearchBrowser({
       const nextIdx = historyIndex + 1;
       setHistoryIndex(nextIdx);
       const nextArticle = history[nextIdx];
-      setQuery(nextArticle.title);
+      setQuery(nextArticle?.title || '');
       onSelectArticle(nextArticle);
     }
   };
@@ -846,9 +863,22 @@ export function ResearchBrowser({
           >
             <Icon name="chevron-right" size={17} />
           </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={handleGoHome}
+            title={homeCopy.homeTooltip}
+            aria-label={homeCopy.homeTooltip}
+            style={{
+              padding: '6px',
+              color: currentArticle === null ? 'var(--accent)' : 'var(--mute)'
+            }}
+          >
+            <Icon name="home" size={15.5} />
+          </button>
         </div>
 
-        <div style={{ flex: 1, minWidth: 120, position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <div style={{ flex: 1, minWidth: 110, position: 'relative', display: 'flex', alignItems: 'center' }}>
           <span
             style={{
               position: 'absolute',
@@ -881,8 +911,8 @@ export function ResearchBrowser({
                 handleEnterSearch();
               }
             }}
-            placeholder={t.searchWikipedia}
-            aria-label={t.searchWikipedia}
+            placeholder={homeCopy.searchPlaceholder}
+            aria-label={homeCopy.searchPlaceholder}
             style={{
               paddingLeft: 32,
               paddingRight: 10,
@@ -903,7 +933,7 @@ export function ResearchBrowser({
           </button>
         )}
 
-        {showResultsDropdown && (isSearching || searchResults.length > 0 || query.trim().length >= 2) && (
+        {showResultsDropdown && currentArticle !== null && (isSearching || searchResults.length > 0 || query.trim().length >= 2) && (
           <div
             style={{
               position: 'absolute',
@@ -1051,15 +1081,384 @@ export function ResearchBrowser({
         )}
       </div>
 
-      <Reader
-        article={currentArticle}
-        language={language}
-        scrap={scrap}
-        onSel={onSel}
-        onNavigateWikiTitle={loadWikipediaFullArticle}
-        isLoading={isLoadingArticle}
-        loadingLabel={loadingLabel}
-      />
+      {/* Research Browser Start / Home Page OR Active Article Reader */}
+      {currentArticle === null ? (
+        <div
+          style={{
+            flex: 1,
+            overflowY: 'auto',
+            padding: isMobile ? '22px 16px 32px' : '28px 22px 36px',
+            background: 'var(--bg)'
+          }}
+        >
+          {isLoadingArticle ? (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: 260,
+                gap: 12,
+                color: 'var(--mute)'
+              }}
+            >
+              <span className="k-loader" style={{ width: 22, height: 22, borderWidth: 2.2 }} />
+              <span style={{ fontSize: 13 }}>{loadingLabel || t.fetchingDatabase}</span>
+            </div>
+          ) : (
+            <div style={{ maxWidth: 460, margin: '0 auto' }}>
+              {/* Search Hero */}
+              <div style={{ textAlign: 'center', marginBottom: 22, paddingTop: 10 }}>
+                <div
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 12,
+                    background: 'var(--surface)',
+                    border: '1px solid var(--line)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'var(--accent)',
+                    marginBottom: 14
+                  }}
+                >
+                  <Icon name="browser-search" size={21} />
+                </div>
+                <h2
+                  style={{
+                    fontSize: 21,
+                    fontWeight: 600,
+                    color: 'var(--ink)',
+                    letterSpacing: '-0.02em',
+                    marginBottom: 6,
+                    textWrap: 'balance'
+                  }}
+                >
+                  {homeCopy.heading}
+                </h2>
+                <div style={{ fontSize: 12.5, color: 'var(--mute)' }}>
+                  {t.sourceWikipedia} · {t.sourceOpenAlex} · {t.sourceArchive}
+                </div>
+              </div>
+
+              {/* Prominent Google-Style Search Bar */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleEnterSearch();
+                }}
+                style={{ marginBottom: 14 }}
+              >
+                <div className="research-home-search">
+                  {isSearching ? (
+                    <span
+                      className="k-loader"
+                      style={{ width: 15, height: 15, borderWidth: 2, flexShrink: 0 }}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Icon name="search" size={16} style={{ color: 'var(--mute)', flexShrink: 0 }} />
+                  )}
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => handleQueryChange(e.target.value)}
+                    placeholder={homeCopy.searchPlaceholder}
+                    aria-label={homeCopy.searchPlaceholder}
+                  />
+                  {query.trim().length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleQueryChange('')}
+                      aria-label={t.clear}
+                      style={{
+                        width: 26,
+                        height: 26,
+                        borderRadius: 6,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--mute)',
+                        flexShrink: 0
+                      }}
+                    >
+                      <Icon name="x" size={14} />
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    className="btn pri"
+                    style={{ height: 30, padding: '0 12px', fontSize: 12.5, borderRadius: 8 }}
+                  >
+                    {homeCopy.searchAction}
+                  </button>
+                </div>
+              </form>
+
+              {/* Inline Live Search Results on Browser Home */}
+              {query.trim().length >= 2 && (isSearching || searchResults.length > 0 || showResultsDropdown) ? (
+                <div
+                  style={{
+                    border: '1px solid var(--line)',
+                    borderRadius: 11,
+                    background: 'var(--elevated)',
+                    overflow: 'hidden',
+                    marginBottom: 24
+                  }}
+                >
+                  <div
+                    style={{
+                      padding: '8px 12px',
+                      fontSize: 11.5,
+                      color: 'var(--mute)',
+                      background: 'var(--surface)',
+                      fontWeight: 600,
+                      borderBottom: '1px solid var(--line)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 7
+                    }}
+                  >
+                    {pendingSources > 0 && (
+                      <span
+                        className="k-loader"
+                        style={{ width: 12, height: 12, borderWidth: 1.8 }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {pendingSources > 0
+                        ? `${t.fetchingDatabase} (${3 - pendingSources}/3)`
+                        : `${t.resultsLabel} · ${searchResults.length}`}
+                    </span>
+                  </div>
+
+                  {searchResults.map((res, i) => {
+                    const badge = getSourceMeta(res.source, res.wikiLang);
+                    return (
+                      <button
+                        key={`home-${res.id}-${i}`}
+                        type="button"
+                        onClick={() => handleSelectSearchResult(res)}
+                        style={{
+                          width: '100%',
+                          textAlign: 'left',
+                          padding: '11px 13px',
+                          borderBottom: '1px solid var(--line)',
+                          cursor: 'pointer',
+                          display: 'block'
+                        }}
+                        className="hover:bg-black/5 dark:hover:bg-white/5"
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            marginBottom: 3
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontSize: 13.5,
+                              fontWeight: 600,
+                              color: 'var(--ink)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              flex: 1,
+                              minWidth: 0
+                            }}
+                          >
+                            {res.title}
+                          </div>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 500,
+                              color: res.source === 'wikipedia' ? 'var(--accent)' : 'var(--mute)',
+                              flexShrink: 0
+                            }}
+                          >
+                            {badge.domain}
+                          </span>
+                        </div>
+                        {res.snippet && (
+                          <div
+                            style={{
+                              fontSize: 12.2,
+                              color: 'var(--mute)',
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                              lineHeight: 1.45
+                            }}
+                          >
+                            {res.snippet}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+
+                  {pendingSources > 0 &&
+                    Array.from({ length: searchResults.length === 0 ? 4 : 1 }).map((_, idx) => (
+                      <div
+                        key={`home-skel-${idx}`}
+                        style={{
+                          padding: '11px 13px',
+                          borderBottom: '1px solid var(--line)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 7
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                          <div className="skeleton-pulse" style={{ height: 13, width: idx % 2 === 0 ? '60%' : '46%' }} />
+                          <div className="skeleton-pulse" style={{ height: 12, width: 64 }} />
+                        </div>
+                        <div className="skeleton-pulse" style={{ height: 10, width: '90%' }} />
+                      </div>
+                    ))}
+
+                  {pendingSources === 0 && searchResults.length === 0 && (
+                    <div style={{ padding: '20px 14px', textAlign: 'center', fontSize: 13, color: 'var(--mute)' }}>
+                      {t.noNotes}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {/* Quick Explore Topic Buttons */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'center',
+                      gap: 7,
+                      marginBottom: 28
+                    }}
+                  >
+                    {homeCopy.quickTopics.map((topic) => (
+                      <button
+                        key={topic.wikiTitle}
+                        type="button"
+                        className="research-quick-chip"
+                        onClick={() => loadWikipediaFullArticle(topic.wikiTitle, 'en')}
+                      >
+                        {topic.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Featured Articles Section */}
+                  <div style={{ borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: 'var(--mute)',
+                        marginBottom: 8,
+                        paddingLeft: 12
+                      }}
+                    >
+                      {homeCopy.featuredTitle}
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      {homeCopy.featured.map((item, idx) => {
+                        const thumbUrl = FEATURED_ARTICLE_IMAGES[item.wikiTitle];
+                        const showThumb = Boolean(thumbUrl) && !failedThumbs[item.wikiTitle];
+                        return (
+                          <button
+                            key={item.wikiTitle}
+                            type="button"
+                            className="research-featured-item"
+                            onClick={() => loadWikipediaFullArticle(item.wikiTitle, 'en')}
+                            style={{
+                              borderBottom:
+                                idx < homeCopy.featured.length - 1 ? '1px solid var(--line)' : 'none',
+                              borderRadius: 10
+                            }}
+                          >
+                            <div className="research-featured-thumb">
+                              {showThumb ? (
+                                <img
+                                  src={thumbUrl}
+                                  alt={item.title}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  onError={() =>
+                                    setFailedThumbs((prev) => ({ ...prev, [item.wikiTitle]: true }))
+                                  }
+                                />
+                              ) : (
+                                <div className="research-featured-thumb-fallback" aria-hidden="true">
+                                  <Icon name="book-open" size={18} />
+                                </div>
+                              )}
+                            </div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div
+                                style={{
+                                  fontSize: 11.5,
+                                  color: 'var(--mute)',
+                                  marginBottom: 2
+                                }}
+                              >
+                                {item.category} · {t.sourceWikipedia}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: 14,
+                                  fontWeight: 600,
+                                  color: 'var(--ink)',
+                                  marginBottom: 3,
+                                  lineHeight: 1.3
+                                }}
+                              >
+                                {item.title}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: 12.2,
+                                  color: 'var(--mute)',
+                                  lineHeight: 1.45,
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical',
+                                  overflow: 'hidden'
+                                }}
+                              >
+                                {item.summary}
+                              </div>
+                            </div>
+                            <Icon name="chevron-right" size={15} className="research-featured-arrow" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <Reader
+          article={currentArticle}
+          language={language}
+          scrap={scrap}
+          onSel={onSel}
+          onNavigateWikiTitle={loadWikipediaFullArticle}
+          isLoading={isLoadingArticle}
+          loadingLabel={loadingLabel}
+        />
+      )}
     </div>
   );
 }

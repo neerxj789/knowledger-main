@@ -16,10 +16,12 @@ import {
   exportNoteAsTxt
 } from '../utils/exportUtils';
 import { normalizeTodoBracketsInHtml } from '../utils/textUtils';
+import { enforceEditorHighlightContrast } from '../utils/contrastUtils';
 
 interface NoteViewProps {
   note: Note;
   language: AppLanguage;
+  theme?: 'light' | 'dark';
   edit: (updates: Partial<Note>) => void;
   noteScrap?: ScrapItem[];
   onDeleteScrapItem?: (id: number) => void;
@@ -65,10 +67,8 @@ const HIGHLIGHT_COLORS = [
 export function NoteView({
   note,
   language,
+  theme,
   edit,
-  noteScrap = [],
-  onDeleteScrapItem,
-  onMarkScrapReviewed,
   onDeleteNote,
   onArchiveNote,
   onDuplicateNote,
@@ -80,7 +80,6 @@ export function NoteView({
   const t = TRANSLATIONS[language] || TRANSLATIONS.en;
 
   const [activeDrawer, setActiveDrawer] = useState<'none' | 'aa' | 'camera'>('none');
-  const [isNoteScrapOpen, setIsNoteScrapOpen] = useState(true);
   const [desktopColorPopover, setDesktopColorPopover] = useState<'none' | 'ink' | 'hl' | 'heading'>('none');
   const [isScribbleOpen, setIsScribbleOpen] = useState(false);
   const [editingScribbleSrc, setEditingScribbleSrc] = useState<string | null>(null);
@@ -89,6 +88,7 @@ export function NoteView({
   const [selectedMediaMeta, setSelectedMediaMeta] = useState<{
     isScribble: boolean;
     widthPct: number;
+    align: 'left' | 'center' | 'right';
   } | null>(null);
   const [noteConfirmDialog, setNoteConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
@@ -101,7 +101,9 @@ export function NoteView({
   const [showLinkInput, setShowLinkInput] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [hasExistingLink, setHasExistingLink] = useState(false);
+  const [linkBarPos, setLinkBarPos] = useState<{ x: number; y: number; bottom: number } | null>(null);
   const editingAnchorRef = useRef<HTMLAnchorElement | null>(null);
+  const linkBarRef = useRef<HTMLDivElement>(null);
 
   // Tags
   const [tagInput, setTagInput] = useState('');
@@ -111,11 +113,17 @@ export function NoteView({
   const [historyIndex, setHistoryIndex] = useState(0);
 
   // Selection floating palette state
-  const [selectionRange, setSelectionRange] = useState<{ x: number; y: number; text: string } | null>(null);
+  const [selectionRange, setSelectionRange] = useState<{
+    x: number;
+    y: number;
+    bottom?: number;
+    text: string;
+  } | null>(null);
   const savedRangeRef = useRef<Range | null>(null);
 
   // Table management state
   const [activeTable, setActiveTable] = useState<HTMLTableElement | null>(null);
+  const [activeTableRect, setActiveTableRect] = useState<DOMRect | null>(null);
   const [activeCell, setActiveCell] = useState<HTMLTableCellElement | null>(null);
 
   // Active text format state
@@ -128,6 +136,7 @@ export function NoteView({
     strikeThrough: false,
     ul: false,
     ol: false,
+    todo: false,
     quote: false,
     link: false,
     indented: false
@@ -144,9 +153,20 @@ export function NoteView({
   const tagsMenuRef = useRef<HTMLDivElement>(null);
   const desktopToolbarRef = useRef<HTMLDivElement>(null);
   const mediaBarRef = useRef<HTMLDivElement>(null);
+  const tableBarRef = useRef<HTMLDivElement>(null);
+  const activeTableRef = useRef<HTMLTableElement | null>(null);
   const selectedMediaElRef = useRef<HTMLImageElement | null>(null);
   const editingMediaElRef = useRef<HTMLImageElement | null>(null);
   const inputSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    activeTableRef.current = activeTable;
+    if (activeTable && document.contains(activeTable)) {
+      setActiveTableRect(activeTable.getBoundingClientRect());
+    } else {
+      setActiveTableRect(null);
+    }
+  }, [activeTable]);
 
   // Sync title & body when note.id changes
   useEffect(() => {
@@ -156,6 +176,7 @@ export function NoteView({
     }
     if (bodyRef.current) {
       bodyRef.current.innerHTML = normalizedBody;
+      enforceEditorHighlightContrast(bodyRef.current, theme);
     }
     setActiveDrawer('none');
     setDesktopColorPopover('none');
@@ -164,8 +185,10 @@ export function NoteView({
     setShowLinkInput(false);
     setLinkUrl('');
     setHasExistingLink(false);
+    setLinkBarPos(null);
     editingAnchorRef.current = null;
     setActiveTable(null);
+    setActiveTableRect(null);
     setActiveCell(null);
     setSelectionRange(null);
     selectedMediaElRef.current = null;
@@ -178,7 +201,21 @@ export function NoteView({
     setHistoryIndex(0);
   }, [note.id]);
 
-  // Close menus & deselect media on outside click
+  // Automatically re-check highlight/text contrast whenever light/dark mode toggles
+  useEffect(() => {
+    const syncContrast = () => {
+      if (!bodyRef.current) return;
+      const currentTheme: 'light' | 'dark' =
+        theme || (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+      enforceEditorHighlightContrast(bodyRef.current, currentTheme);
+    };
+    syncContrast();
+    const observer = new MutationObserver(() => syncContrast());
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, [theme, note.id]);
+
+  // Close menus & deselect media/table/link bar on outside click
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
@@ -192,6 +229,17 @@ export function NoteView({
       }
       const target = e.target as HTMLElement | null;
       if (
+        linkBarRef.current &&
+        target &&
+        !linkBarRef.current.contains(target) &&
+        !target.closest('a') &&
+        !desktopToolbarRef.current?.contains(target)
+      ) {
+        setShowLinkInput(false);
+        setLinkBarPos(null);
+        editingAnchorRef.current = null;
+      }
+      if (
         selectedMediaElRef.current &&
         target &&
         target !== selectedMediaElRef.current &&
@@ -201,12 +249,22 @@ export function NoteView({
         setSelectedMediaRect(null);
         setSelectedMediaMeta(null);
       }
+      if (
+        activeTableRef.current &&
+        target &&
+        !activeTableRef.current.contains(target) &&
+        !tableBarRef.current?.contains(target)
+      ) {
+        setActiveTable(null);
+        setActiveTableRect(null);
+        setActiveCell(null);
+      }
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  // Keep selected media overlay synchronized on scroll or resize
+  // Keep selected media & active table overlays synchronized on scroll or resize
   useEffect(() => {
     const syncRect = () => {
       const el = selectedMediaElRef.current;
@@ -216,6 +274,14 @@ export function NoteView({
         selectedMediaElRef.current = null;
         setSelectedMediaRect(null);
         setSelectedMediaMeta(null);
+      }
+
+      const tbl = activeTableRef.current;
+      if (tbl && document.contains(tbl)) {
+        setActiveTableRect(tbl.getBoundingClientRect());
+      } else if (tbl) {
+        setActiveTable(null);
+        setActiveTableRect(null);
       }
     };
     window.addEventListener('resize', syncRect);
@@ -304,6 +370,7 @@ export function NoteView({
 
       const padLeft = blockEl && blockEl !== bodyRef.current ? parseInt(blockEl.style.paddingLeft || '0', 10) : 0;
       const inNestedList = !!el.closest('ul ul, ol ol, ul ol, ol ul');
+      const inTodo = !!el.closest('.todo-item') && bodyRef.current.contains(el.closest('.todo-item'));
       const inQuote = !!el.closest('blockquote') && bodyRef.current.contains(el.closest('blockquote'));
       const onLink = !!findAnchorAtSelection(sel.getRangeAt(0));
 
@@ -329,6 +396,7 @@ export function NoteView({
         strikeThrough,
         ul,
         ol,
+        todo: inTodo,
         quote: inQuote,
         link: onLink,
         indented: padLeft > 0 || inNestedList
@@ -353,9 +421,14 @@ export function NoteView({
         const range = sel.getRangeAt(0);
         savedRangeRef.current = range.cloneRange();
         const rect = range.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) {
+          setSelectionRange(null);
+          return;
+        }
         setSelectionRange({
-          x: Math.max(rect.left + rect.width / 2, 80),
-          y: Math.max(rect.top - 8, 52),
+          x: rect.left + rect.width / 2,
+          y: rect.top,
+          bottom: rect.bottom,
           text
         });
       } catch {
@@ -484,8 +557,61 @@ export function NoteView({
     return false;
   };
 
+  const normalizeTodoItemsInDom = () => {
+    if (!bodyRef.current) return;
+    const todos = bodyRef.current.querySelectorAll('.todo-item');
+    todos.forEach((todo) => {
+      const cb = todo.querySelector('input[type="checkbox"]');
+      let span = todo.querySelector(':scope > span') as HTMLSpanElement | null;
+      if (!span) {
+        span = document.createElement('span');
+        todo.appendChild(span);
+      }
+      // Pull any stray text or inline nodes sitting outside <span> back inside <span> so nothing breaks onto a new line
+      Array.from(todo.childNodes).forEach((child) => {
+        if (child === cb || child === span) return;
+        if (child.nodeType === Node.ELEMENT_NODE && (child as HTMLElement).tagName === 'BR') {
+          child.remove();
+          return;
+        }
+        span!.appendChild(child);
+      });
+      // Strip leading <br> inside span when text exists so text always starts on the same line as the checkbox
+      while (
+        span.firstChild &&
+        span.firstChild.nodeType === Node.ELEMENT_NODE &&
+        (span.firstChild as HTMLElement).tagName === 'BR' &&
+        (span.textContent || '').replace(/\u200B/g, '').trim().length > 0
+      ) {
+        span.firstChild.remove();
+      }
+      // Remove placeholder zero-width space once real characters are typed
+      const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT);
+      let tn = walker.nextNode() as Text | null;
+      while (tn) {
+        if (tn.nodeValue && tn.nodeValue.includes('\u200B') && tn.nodeValue.length > 1) {
+          const sel = window.getSelection();
+          const isCaretHere = sel && sel.isCollapsed && sel.anchorNode === tn;
+          const oldOffset = isCaretHere ? sel!.anchorOffset : 0;
+          const removedBefore = (tn.nodeValue.slice(0, oldOffset).match(/\u200B/g) || []).length;
+          tn.nodeValue = tn.nodeValue.replace(/\u200B/g, '');
+          if (isCaretHere && sel) {
+            const nextOffset = Math.max(0, Math.min(tn.nodeValue.length, oldOffset - removedBefore));
+            const r = document.createRange();
+            r.setStart(tn, nextOffset);
+            r.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(r);
+          }
+        }
+        tn = walker.nextNode() as Text | null;
+      }
+    });
+  };
+
   const handleBodyInput = () => {
     if (!bodyRef.current) return;
+    normalizeTodoItemsInDom();
     const converted = tryConvertCurrentLineToTodo();
     const html = bodyRef.current.innerHTML;
     syncEditorFormatState();
@@ -542,6 +668,65 @@ export function NoteView({
       }
     }
 
+    // Effortless exit from Blockquote: Enter at end / empty line exits into normal <p>, Backspace at start unwraps, ArrowDown ensures trailing <p>
+    const bqEl = anchorEl?.closest('blockquote') as HTMLElement | null;
+    if (bqEl && bodyRef.current.contains(bqEl)) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        const range = sel.getRangeAt(0);
+        const afterRange = document.createRange();
+        afterRange.selectNodeContents(bqEl);
+        afterRange.setStart(range.endContainer, range.endOffset);
+        const trailingText = afterRange.toString().replace(/[\u200B\u00A0\s]/g, '');
+
+        const currentLineBlock = anchorEl?.closest('p, div') as HTMLElement | null;
+        const isCurrentLineEmpty =
+          currentLineBlock &&
+          bqEl.contains(currentLineBlock) &&
+          !(currentLineBlock.textContent || '').replace(/[\u200B\u00A0\s]/g, '');
+
+        const bqCleanText = (bqEl.textContent || '').replace(/[\u200B\u00A0\s]/g, '');
+
+        if (!bqCleanText || isCurrentLineEmpty || trailingText.length === 0) {
+          e.preventDefault();
+          const newP = document.createElement('p');
+          newP.innerHTML = '<br/>';
+
+          if (!bqCleanText) {
+            bqEl.parentNode?.replaceChild(newP, bqEl);
+          } else {
+            if (isCurrentLineEmpty && currentLineBlock && bqEl.contains(currentLineBlock)) {
+              currentLineBlock.remove();
+            }
+            bqEl.after(newP);
+          }
+
+          const nextR = document.createRange();
+          nextR.setStart(newP, 0);
+          nextR.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(nextR);
+          commitBodyChange(bodyRef.current.innerHTML);
+          syncEditorFormatState();
+          return;
+        }
+      } else if (e.key === 'Backspace' && sel.isCollapsed) {
+        const range = sel.getRangeAt(0);
+        const beforeRange = document.createRange();
+        beforeRange.selectNodeContents(bqEl);
+        beforeRange.setEnd(range.startContainer, range.startOffset);
+        const leadingText = beforeRange.toString().replace(/\u200B/g, '');
+        if (leadingText.length === 0) {
+          e.preventDefault();
+          unwrapBlockquote(bqEl, true);
+          return;
+        }
+      } else if (e.key === 'ArrowDown' && !bqEl.nextElementSibling) {
+        const newP = document.createElement('p');
+        newP.innerHTML = '<br/>';
+        bqEl.after(newP);
+      }
+    }
+
     const todoEl = anchorEl?.closest('.todo-item') as HTMLElement | null;
     if (!todoEl || !bodyRef.current.contains(todoEl)) return;
 
@@ -577,11 +762,23 @@ export function NoteView({
         const extracted = tailRange.extractContents();
         newSpan.appendChild(extracted);
       }
-      if (!newSpan.textContent && !newSpan.querySelector('br')) {
-        newSpan.innerHTML = '<br/>';
+      // Remove any leading <br> on extracted content so the new task never starts on line 2
+      while (
+        newSpan.firstChild &&
+        newSpan.firstChild.nodeType === Node.ELEMENT_NODE &&
+        (newSpan.firstChild as HTMLElement).tagName === 'BR'
+      ) {
+        newSpan.firstChild.remove();
       }
-      if (spanEl && !spanEl.textContent && !spanEl.querySelector('br')) {
-        spanEl.innerHTML = '<br/>';
+      let focusTextNode: Text | null = null;
+      if (!(newSpan.textContent || '').replace(/\u200B/g, '').trim()) {
+        newSpan.innerHTML = '';
+        focusTextNode = document.createTextNode('\u200B');
+        newSpan.appendChild(focusTextNode);
+      }
+      if (spanEl && !(spanEl.textContent || '').replace(/\u200B/g, '').trim()) {
+        spanEl.innerHTML = '';
+        spanEl.appendChild(document.createTextNode('\u200B'));
       }
 
       newTodo.appendChild(cb);
@@ -589,7 +786,11 @@ export function NoteView({
       todoEl.after(newTodo);
 
       const nextRange = document.createRange();
-      nextRange.setStart(newSpan, 0);
+      if (focusTextNode) {
+        nextRange.setStart(focusTextNode, 1);
+      } else {
+        nextRange.setStart(newSpan, 0);
+      }
       nextRange.collapse(true);
       sel.removeAllRanges();
       sel.addRange(nextRange);
@@ -657,8 +858,9 @@ export function NoteView({
     savedRangeRef.current = range.cloneRange();
     const rect = range.getBoundingClientRect();
     setSelectionRange({
-      x: Math.max(rect.left + rect.width / 2, 80),
-      y: Math.max(rect.top - 8, 52),
+      x: rect.left + rect.width / 2,
+      y: rect.top,
+      bottom: rect.bottom,
       text: sel?.toString() || ''
     });
   };
@@ -678,6 +880,58 @@ export function NoteView({
       commitBodyChange(bodyRef.current.innerHTML);
       syncEditorFormatState();
     }
+  };
+
+  const unwrapBlockquote = (bq: HTMLElement, placeCaretAtStart = false) => {
+    if (!bodyRef.current || !bodyRef.current.contains(bq)) return;
+    const p = document.createElement('p');
+    while (bq.firstChild) {
+      p.appendChild(bq.firstChild);
+    }
+    if (!p.textContent?.trim() && !p.querySelector('br, img')) {
+      p.innerHTML = '<br/>';
+    }
+    bq.parentNode?.replaceChild(p, bq);
+
+    const sel = window.getSelection();
+    if (sel) {
+      const r = document.createRange();
+      r.selectNodeContents(p);
+      r.collapse(placeCaretAtStart);
+      sel.removeAllRanges();
+      sel.addRange(r);
+      savedRangeRef.current = r.cloneRange();
+    }
+    commitBodyChange(bodyRef.current.innerHTML);
+    syncEditorFormatState();
+  };
+
+  const toggleBlockquote = () => {
+    if (!bodyRef.current) return;
+    restoreSavedSelection();
+    const sel = window.getSelection();
+    const anchor = sel?.anchorNode;
+    const anchorEl =
+      anchor?.nodeType === Node.ELEMENT_NODE
+        ? (anchor as HTMLElement)
+        : anchor?.parentElement;
+    const existingBq = anchorEl?.closest('blockquote') as HTMLElement | null;
+
+    if (existingBq && bodyRef.current.contains(existingBq)) {
+      unwrapBlockquote(existingBq, false);
+      return;
+    }
+
+    document.execCommand('formatBlock', false, '<blockquote>');
+    // Ensure a normal paragraph exists after a trailing blockquote so user is never trapped
+    const lastEl = bodyRef.current.lastElementChild;
+    if (lastEl && lastEl.tagName.toLowerCase() === 'blockquote') {
+      const p = document.createElement('p');
+      p.innerHTML = '<br/>';
+      lastEl.after(p);
+    }
+    commitBodyChange(bodyRef.current.innerHTML);
+    syncEditorFormatState();
   };
 
   const applyHeading = (h: 'H1' | 'H2' | 'H3' | 'H4' | 'body') => {
@@ -809,14 +1063,20 @@ export function NoteView({
     } else {
       document.execCommand('hiliteColor', false, colorHex);
     }
-    if (bodyRef.current) commitBodyChange(bodyRef.current.innerHTML);
+    if (bodyRef.current) {
+      enforceEditorHighlightContrast(bodyRef.current, theme);
+      commitBodyChange(bodyRef.current.innerHTML);
+    }
     setDesktopColorPopover('none');
   };
 
   const applyTextColor = (colorHex: string) => {
     restoreSavedSelection();
     document.execCommand('foreColor', false, colorHex);
-    if (bodyRef.current) commitBodyChange(bodyRef.current.innerHTML);
+    if (bodyRef.current) {
+      enforceEditorHighlightContrast(bodyRef.current, theme);
+      commitBodyChange(bodyRef.current.innerHTML);
+    }
     setDesktopColorPopover('none');
   };
 
@@ -837,9 +1097,182 @@ export function NoteView({
     commitBodyChange(bodyRef.current.innerHTML);
   };
 
+  const buildInlineTodoItem = (sourceNodes: Node[]): { todo: HTMLDivElement; span: HTMLSpanElement; emptyTextNode: Text | null } => {
+    const todo = document.createElement('div');
+    todo.className = 'todo-item';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    const span = document.createElement('span');
+
+    const appendFlattened = (node: Node) => {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const el = node as HTMLElement;
+        if (el.tagName === 'BR') return;
+        if (/^(P|DIV|H[1-6]|LI)$/i.test(el.tagName)) {
+          Array.from(el.childNodes).forEach(appendFlattened);
+          return;
+        }
+      }
+      span.appendChild(node);
+    };
+
+    sourceNodes.forEach(appendFlattened);
+
+    // Strip any leading/trailing <br> inside span so text always stays on the same single line as the checkbox
+    while (span.firstChild && span.firstChild.nodeType === Node.ELEMENT_NODE && (span.firstChild as HTMLElement).tagName === 'BR') {
+      span.firstChild.remove();
+    }
+    while (span.lastChild && span.lastChild.nodeType === Node.ELEMENT_NODE && (span.lastChild as HTMLElement).tagName === 'BR') {
+      span.lastChild.remove();
+    }
+
+    let emptyTextNode: Text | null = null;
+    if (!(span.textContent || '').replace(/\u200B/g, '').trim()) {
+      span.innerHTML = '';
+      emptyTextNode = document.createTextNode('\u200B');
+      span.appendChild(emptyTextNode);
+    }
+
+    todo.appendChild(cb);
+    todo.appendChild(span);
+    return { todo, span, emptyTextNode };
+  };
+
   const insertChecklist = () => {
-    const todoHtml = `<div class="todo-item"><input type="checkbox" /><span>Task item</span></div><p><br/></p>`;
-    insertHtmlAtCursorOrEnd(todoHtml);
+    if (!bodyRef.current) return;
+    restoreSavedSelection();
+    const sel = window.getSelection();
+    const anchor = sel?.anchorNode;
+    const anchorEl =
+      anchor?.nodeType === Node.ELEMENT_NODE
+        ? (anchor as HTMLElement)
+        : anchor?.parentElement;
+
+    // 1. If already inside a checklist item, toggle it back to a normal paragraph
+    const existingTodo = anchorEl?.closest('.todo-item') as HTMLElement | null;
+    if (existingTodo && bodyRef.current.contains(existingTodo)) {
+      const span = existingTodo.querySelector('span');
+      const p = document.createElement('p');
+      if (span && (span.textContent || '').replace(/\u200B/g, '').trim().length > 0) {
+        while (span.firstChild) p.appendChild(span.firstChild);
+      } else {
+        p.innerHTML = '<br/>';
+      }
+      existingTodo.parentNode?.replaceChild(p, existingTodo);
+      if (sel) {
+        const r = document.createRange();
+        r.selectNodeContents(p);
+        r.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(r);
+        savedRangeRef.current = r.cloneRange();
+      }
+      commitBodyChange(bodyRef.current.innerHTML);
+      syncEditorFormatState();
+      return;
+    }
+
+    // 2. If cursor is inside a regular block line (p, div, heading, li), convert that line in place without any line break
+    const currentBlock = anchorEl?.closest('p, div, h1, h2, h3, h4, li') as HTMLElement | null;
+    if (
+      currentBlock &&
+      currentBlock !== bodyRef.current &&
+      bodyRef.current.contains(currentBlock) &&
+      !currentBlock.closest('table, blockquote, .note-img-wrap, .scribble-wrap') &&
+      !currentBlock.querySelector('table, .note-img-wrap, .scribble-wrap, .todo-item')
+    ) {
+      const { todo, span, emptyTextNode } = buildInlineTodoItem(Array.from(currentBlock.childNodes));
+      currentBlock.parentNode?.replaceChild(todo, currentBlock);
+      if (sel) {
+        const r = document.createRange();
+        if (emptyTextNode) {
+          r.setStart(emptyTextNode, 1);
+          r.collapse(true);
+        } else {
+          r.selectNodeContents(span);
+          r.collapse(false);
+        }
+        sel.removeAllRanges();
+        sel.addRange(r);
+        savedRangeRef.current = r.cloneRange();
+      }
+      commitBodyChange(bodyRef.current.innerHTML);
+      syncEditorFormatState();
+      return;
+    }
+
+    // 3. If cursor is on a bare text/inline node directly inside bodyRef (no wrapping <p>/<div>),
+    // collect that entire inline line and wrap it in a .todo-item IN PLACE on the exact same line!
+    if (anchor && bodyRef.current.contains(anchor)) {
+      let directChild: Node | null = anchor;
+      while (directChild && directChild.parentNode !== bodyRef.current) {
+        directChild = directChild.parentNode;
+      }
+
+      const isBlockOrBreak = (n: Node | null): boolean => {
+        if (!n) return true;
+        if (n.nodeType !== Node.ELEMENT_NODE) return false;
+        const tag = (n as HTMLElement).tagName;
+        return /^(P|DIV|H[1-6]|UL|OL|LI|TABLE|BLOCKQUOTE|HR|BR)$/i.test(tag);
+      };
+
+      if (directChild && directChild !== bodyRef.current && !isBlockOrBreak(directChild)) {
+        const lineNodes: Node[] = [];
+        let startNode: Node = directChild;
+        while (startNode.previousSibling && !isBlockOrBreak(startNode.previousSibling)) {
+          startNode = startNode.previousSibling;
+        }
+        let cursor: Node | null = startNode;
+        while (cursor && !isBlockOrBreak(cursor)) {
+          lineNodes.push(cursor);
+          cursor = cursor.nextSibling;
+        }
+        const trailingBr =
+          cursor && cursor.nodeType === Node.ELEMENT_NODE && (cursor as HTMLElement).tagName === 'BR'
+            ? (cursor as HTMLElement)
+            : null;
+
+        const insertBeforeNode = trailingBr ? trailingBr.nextSibling : cursor;
+        const { todo, span, emptyTextNode } = buildInlineTodoItem(lineNodes);
+        if (trailingBr) trailingBr.remove();
+        bodyRef.current.insertBefore(todo, insertBeforeNode);
+
+        if (sel) {
+          const r = document.createRange();
+          if (emptyTextNode) {
+            r.setStart(emptyTextNode, 1);
+            r.collapse(true);
+          } else {
+            r.selectNodeContents(span);
+            r.collapse(false);
+          }
+          sel.removeAllRanges();
+          sel.addRange(r);
+          savedRangeRef.current = r.cloneRange();
+        }
+        commitBodyChange(bodyRef.current.innerHTML);
+        syncEditorFormatState();
+        return;
+      }
+    }
+
+    // 4. Otherwise insert a fresh single-line ready-to-type checkbox item using \u200B (zero-width space, no <br> line break!)
+    const { todo, emptyTextNode } = buildInlineTodoItem([]);
+    if (bodyRef.current.innerHTML.trim() === '<br>' || bodyRef.current.innerHTML.trim() === '<p><br></p>') {
+      bodyRef.current.innerHTML = '';
+    }
+    bodyRef.current.appendChild(todo);
+
+    if (sel && emptyTextNode) {
+      const r = document.createRange();
+      r.setStart(emptyTextNode, 1);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+      savedRangeRef.current = r.cloneRange();
+    }
+    commitBodyChange(bodyRef.current.innerHTML);
+    syncEditorFormatState();
   };
 
   const insertTable = () => {
@@ -848,7 +1281,9 @@ export function NoteView({
     if (bodyRef.current) {
       const tables = bodyRef.current.querySelectorAll('table');
       if (tables.length > 0) {
-        setActiveTable(tables[tables.length - 1]);
+        const newest = tables[tables.length - 1];
+        setActiveTable(newest);
+        setActiveTableRect(newest.getBoundingClientRect());
       }
     }
   };
@@ -875,6 +1310,7 @@ export function NoteView({
       tbody.appendChild(newRow);
     }
     if (bodyRef.current) commitBodyChange(bodyRef.current.innerHTML);
+    setActiveTableRect(table.getBoundingClientRect());
   };
 
   const handleAddColumn = (left = false) => {
@@ -905,6 +1341,7 @@ export function NoteView({
       else row.appendChild(cell);
     }
     if (bodyRef.current) commitBodyChange(bodyRef.current.innerHTML);
+    setActiveTableRect(table.getBoundingClientRect());
   };
 
   const handleDeleteRow = () => {
@@ -920,6 +1357,7 @@ export function NoteView({
     currentTr.remove();
     setActiveCell(null);
     if (bodyRef.current) commitBodyChange(bodyRef.current.innerHTML);
+    setActiveTableRect(table.getBoundingClientRect());
   };
 
   const handleDeleteColumn = () => {
@@ -938,6 +1376,7 @@ export function NoteView({
     }
     setActiveCell(null);
     if (bodyRef.current) commitBodyChange(bodyRef.current.innerHTML);
+    setActiveTableRect(table.getBoundingClientRect());
   };
 
   const handleDeleteTable = () => {
@@ -945,6 +1384,7 @@ export function NoteView({
     if (!table) return;
     table.remove();
     setActiveTable(null);
+    setActiveTableRect(null);
     setActiveCell(null);
     if (bodyRef.current) commitBodyChange(bodyRef.current.innerHTML);
   };
@@ -996,21 +1436,37 @@ export function NoteView({
       !!img.closest('.scribble-wrap') ||
       wrap?.getAttribute('data-media-type') === 'scribble' ||
       (img.alt || '').toLowerCase().includes('sketch');
-    const parsedPct = parseInt(img.style.width || '', 10);
-    const widthPct = Number.isFinite(parsedPct) && parsedPct > 0 ? parsedPct : 100;
+    const rawAlign = wrap?.getAttribute('data-align');
+    const align: 'left' | 'center' | 'right' =
+      rawAlign === 'left' ? 'left' : rawAlign === 'right' ? 'right' : 'center';
+    const rawWidth = align !== 'center' && wrap?.style.width ? wrap.style.width : img.style.width;
+    const parsedPct = parseInt(rawWidth || '', 10);
+    const widthPct = Number.isFinite(parsedPct) && parsedPct > 0 ? parsedPct : align === 'center' ? 100 : 46;
     const capEl = wrap?.querySelector('.media-caption') || wrap?.querySelector('div:last-child');
     const caption =
       capEl && capEl !== (img as unknown) && !capEl.querySelector('img')
         ? (capEl.textContent || '').trim()
         : img.alt || '';
-    return { isScribble, widthPct, caption };
+    return { isScribble, widthPct, align, caption };
+  };
+
+  const ensureMediaWrapper = (img: HTMLImageElement): HTMLElement => {
+    let wrap = img.closest('.scribble-wrap, .note-img-wrap') as HTMLElement | null;
+    if (wrap && bodyRef.current?.contains(wrap)) return wrap;
+    wrap = document.createElement('div');
+    wrap.className = 'note-img-wrap';
+    wrap.style.margin = '14px 0';
+    wrap.style.textAlign = 'center';
+    img.parentNode?.insertBefore(wrap, img);
+    wrap.appendChild(img);
+    return wrap;
   };
 
   const selectMediaElement = (img: HTMLImageElement) => {
     selectedMediaElRef.current = img;
     setSelectedMediaRect(img.getBoundingClientRect());
     const info = getMediaInfo(img);
-    setSelectedMediaMeta({ isScribble: info.isScribble, widthPct: info.widthPct });
+    setSelectedMediaMeta({ isScribble: info.isScribble, widthPct: info.widthPct, align: info.align });
     setSelectionRange(null);
   };
 
@@ -1032,13 +1488,82 @@ export function NoteView({
     setIsScribbleOpen(true);
   };
 
-  const handleResizeMedia = (img: HTMLImageElement, pct: number) => {
-    img.style.width = pct >= 100 ? '100%' : `${pct}%`;
-    img.style.height = 'auto';
-    img.style.maxHeight = pct >= 100 ? '480px' : 'none';
+  const handleAlignMedia = (img: HTMLImageElement, align: 'left' | 'center' | 'right') => {
+    const wrap = ensureMediaWrapper(img);
+    if (align === 'center') {
+      wrap.removeAttribute('data-align');
+      wrap.style.removeProperty('width');
+      wrap.style.textAlign = 'center';
+      img.style.width = '100%';
+      img.style.height = 'auto';
+      img.style.maxHeight = '420px';
+    } else {
+      wrap.setAttribute('data-align', align);
+      const curPct = parseInt(wrap.style.width || '', 10);
+      const targetPct = Number.isFinite(curPct) && curPct >= 25 && curPct <= 55 ? curPct : 46;
+      wrap.style.width = `${targetPct}%`;
+      img.style.width = '100%';
+      img.style.height = 'auto';
+      img.style.maxHeight = '360px';
+
+      // Ensure there is an editable paragraph right beside the floated image
+      if (!wrap.nextElementSibling) {
+        const p = document.createElement('p');
+        p.innerHTML = '<br/>';
+        wrap.after(p);
+      }
+    }
     if (bodyRef.current) commitBodyChange(bodyRef.current.innerHTML);
-    setSelectedMediaRect(img.getBoundingClientRect());
-    setSelectedMediaMeta((prev) => (prev ? { ...prev, widthPct: pct } : prev));
+    const updatedInfo = getMediaInfo(img);
+    requestAnimationFrame(() => {
+      if (document.contains(img)) {
+        setSelectedMediaRect(img.getBoundingClientRect());
+      }
+    });
+    setSelectedMediaMeta({
+      isScribble: updatedInfo.isScribble,
+      widthPct: updatedInfo.widthPct,
+      align: updatedInfo.align
+    });
+  };
+
+  const handleResizeMedia = (img: HTMLImageElement, pct: number) => {
+    const wrap = ensureMediaWrapper(img);
+    const rawAlign = wrap.getAttribute('data-align');
+    const isFloated = rawAlign === 'left' || rawAlign === 'right';
+
+    if (pct >= 100 && isFloated) {
+      wrap.removeAttribute('data-align');
+      wrap.style.removeProperty('width');
+      wrap.style.textAlign = 'center';
+      img.style.width = '100%';
+      img.style.height = 'auto';
+      img.style.maxHeight = '480px';
+    } else if (isFloated) {
+      const clamped = Math.min(Math.max(pct, 30), 55);
+      wrap.style.width = `${clamped}%`;
+      img.style.width = '100%';
+      img.style.height = 'auto';
+      img.style.maxHeight = '360px';
+    } else {
+      wrap.style.removeProperty('width');
+      img.style.width = pct >= 100 ? '100%' : `${pct}%`;
+      img.style.height = 'auto';
+      img.style.maxHeight = pct >= 100 ? '480px' : 'none';
+    }
+
+    if (bodyRef.current) commitBodyChange(bodyRef.current.innerHTML);
+    const updatedInfo = getMediaInfo(img);
+    requestAnimationFrame(() => {
+      if (document.contains(img)) {
+        setSelectedMediaRect(img.getBoundingClientRect());
+      }
+    });
+    setSelectedMediaMeta({
+      isScribble: updatedInfo.isScribble,
+      widthPct: updatedInfo.widthPct,
+      align: updatedInfo.align
+    });
   };
 
   const requestDeleteMediaElement = (img: HTMLImageElement) => {
@@ -1118,16 +1643,60 @@ export function NoteView({
       savedRangeRef.current = sel.getRangeAt(0).cloneRange();
     }
     const existingAnchor = explicitAnchor || findAnchorAtSelection();
+    let anchorPos: { x: number; y: number; bottom: number } | null = null;
+
     if (existingAnchor && bodyRef.current?.contains(existingAnchor)) {
       editingAnchorRef.current = existingAnchor;
       const hrefVal = existingAnchor.getAttribute('href') || existingAnchor.href || '';
       setLinkUrl(hrefVal);
       setHasExistingLink(true);
+      const rect = existingAnchor.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) {
+        anchorPos = { x: rect.left + rect.width / 2, y: rect.top, bottom: rect.bottom };
+      }
     } else {
       editingAnchorRef.current = null;
       setLinkUrl('');
       setHasExistingLink(false);
     }
+
+    if (!anchorPos) {
+      const range =
+        sel && sel.rangeCount > 0 && bodyRef.current?.contains(sel.anchorNode)
+          ? sel.getRangeAt(0)
+          : savedRangeRef.current;
+      if (range) {
+        const rect = range.getBoundingClientRect();
+        const firstRect = rect.width > 0 || rect.height > 0 ? rect : range.getClientRects()[0];
+        if (firstRect && (firstRect.width > 0 || firstRect.height > 0)) {
+          anchorPos = {
+            x: firstRect.left + firstRect.width / 2,
+            y: firstRect.top,
+            bottom: firstRect.bottom
+          };
+        }
+      }
+    }
+
+    if (!anchorPos && selectionRange) {
+      anchorPos = {
+        x: selectionRange.x,
+        y: selectionRange.y,
+        bottom: selectionRange.bottom ?? selectionRange.y + 20
+      };
+    }
+
+    if (!anchorPos && bodyRef.current) {
+      const bodyRect = bodyRef.current.getBoundingClientRect();
+      anchorPos = {
+        x: bodyRect.left + Math.min(bodyRect.width / 2, 220),
+        y: Math.max(bodyRect.top + 36, 120),
+        bottom: Math.max(bodyRect.top + 56, 140)
+      };
+    }
+
+    setSelectionRange(null);
+    setLinkBarPos(anchorPos);
     setShowLinkInput(true);
   };
 
@@ -1159,6 +1728,7 @@ export function NoteView({
     editingAnchorRef.current = null;
     setLinkUrl('');
     setHasExistingLink(false);
+    setLinkBarPos(null);
     setShowLinkInput(false);
   };
 
@@ -1170,6 +1740,7 @@ export function NoteView({
         return;
       }
       setShowLinkInput(false);
+      setLinkBarPos(null);
       return;
     }
 
@@ -1201,6 +1772,7 @@ export function NoteView({
     editingAnchorRef.current = null;
     setLinkUrl('');
     setHasExistingLink(false);
+    setLinkBarPos(null);
     setShowLinkInput(false);
   };
 
@@ -1214,28 +1786,6 @@ export function NoteView({
 
   const handleRemoveTag = (tagToRemove: string) => {
     edit({ tags: note.tags.filter((tg) => tg !== tagToRemove) });
-  };
-
-  const handleRemoveEvidence = (scrapId: number) => {
-    if (!note.ev) return;
-    setNoteConfirmDialog({
-      title: t.delete,
-      message: 'Remove this attached reference quote from the note?',
-      confirmLabel: t.confirmDelete,
-      tone: 'danger',
-      icon: 'trash',
-      onConfirm: () => {
-        edit({ ev: (note.ev || []).filter((item) => item.id !== scrapId) });
-      }
-    });
-  };
-
-  const handleInsertScrapIntoNote = (item: ScrapItem) => {
-    const sourceLabel = item.sourceTitle || t.research;
-    const quoteHtml = `<blockquote>&ldquo;${escapeHtmlText(item.text)}&rdquo;<br/><small style="color:var(--mute);">&mdash; ${escapeHtmlText(sourceLabel)}</small></blockquote><p><br/></p>`;
-    insertHtmlAtCursorOrEnd(quoteHtml);
-    onMarkScrapReviewed?.(item.id);
-    showStatus(t.insertIntoNote);
   };
 
   const handleBodyClick = (e: React.MouseEvent) => {
@@ -1272,10 +1822,12 @@ export function NoteView({
     const tableEl = target.closest('table');
     if (tableEl && bodyRef.current?.contains(tableEl)) {
       setActiveTable(tableEl);
+      setActiveTableRect(tableEl.getBoundingClientRect());
       const cell = target.closest('td, th') as HTMLTableCellElement | null;
       setActiveCell(cell);
     } else {
       setActiveTable(null);
+      setActiveTableRect(null);
       setActiveCell(null);
     }
     syncEditorFormatState();
@@ -1312,8 +1864,15 @@ export function NoteView({
       if (file) {
         e.preventDefault();
         embedImageFile(file);
+        return;
       }
     }
+    requestAnimationFrame(() => {
+      if (bodyRef.current) {
+        enforceEditorHighlightContrast(bodyRef.current, theme);
+        commitBodyChange(bodyRef.current.innerHTML);
+      }
+    });
   };
 
   return (
@@ -1347,6 +1906,7 @@ export function NoteView({
 
       {/* TOP NOTE HEADER BAR: Single responsive line */}
       <div
+        className="editor-header-bar"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -2080,7 +2640,7 @@ export function NoteView({
           </button>
           <button
             type="button"
-            className="wysiwyg-btn"
+            className={`wysiwyg-btn ${activeFormats.todo ? 'active' : ''}`}
             onClick={insertChecklist}
             title={t.checklist}
             aria-label={t.checklist}
@@ -2090,7 +2650,7 @@ export function NoteView({
           <button
             type="button"
             className={`wysiwyg-btn ${activeFormats.quote ? 'active' : ''}`}
-            onClick={() => applyCommand('formatBlock', activeFormats.quote ? '<p>' : '<blockquote>')}
+            onClick={toggleBlockquote}
             title={t.quote}
             aria-label={t.quote}
           >
@@ -2151,108 +2711,154 @@ export function NoteView({
         </div>
       )}
 
-      {/* Inline Link Input Popover Bar (shows attached link when editing linked text) */}
-      {showLinkInput && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '8px 12px',
-            marginBottom: 12,
-            borderRadius: 10,
-            background: 'var(--surface)',
-            border: '1px solid var(--accent)'
-          }}
-        >
-          <Icon name="link" size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-          <input
-            type="url"
-            value={linkUrl}
-            onChange={(e) => setLinkUrl(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleApplyLinkConfirm();
-              if (e.key === 'Escape') {
-                setShowLinkInput(false);
-                editingAnchorRef.current = null;
-              }
-            }}
-            placeholder="https://example.com"
-            autoFocus
+      {/* Compact Floating Link Bar Positioned Directly Above Selected Text */}
+      {showLinkInput && (() => {
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+        const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+        const barW = Math.min(312, vw - 24);
+        const barH = 38;
+        const anchorX = linkBarPos ? linkBarPos.x : vw / 2;
+        const anchorY = linkBarPos ? linkBarPos.y : 160;
+        const anchorBottom = linkBarPos ? linkBarPos.bottom : anchorY + 22;
+        const left = Math.min(Math.max(anchorX - barW / 2, 12), Math.max(12, vw - barW - 12));
+        const minSafeTop = isMobile ? 56 : 114;
+        const aboveTop = anchorY - barH - 8;
+        const top =
+          aboveTop >= minSafeTop
+            ? aboveTop
+            : Math.min(anchorBottom + 8, Math.max(12, vh - barH - 12));
+
+        return (
+          <div
+            ref={linkBarRef}
+            className="link-input-bar"
             style={{
-              flex: 1,
-              minWidth: 0,
-              border: 'none',
-              background: 'transparent',
-              color: 'var(--ink)',
-              fontSize: 13,
-              outline: 'none'
+              position: 'fixed',
+              left,
+              top,
+              width: barW,
+              zIndex: 99998,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              padding: '4px 6px 4px 9px',
+              borderRadius: 9,
+              animation: 'fadeIn 0.12s ease'
             }}
-          />
-          {hasExistingLink && linkUrl.trim() && (
-            <a
-              href={/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(linkUrl.trim()) ? linkUrl.trim() : `https://${linkUrl.trim()}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn ghost"
-              title="Open link"
-              aria-label="Open link"
-              style={{ padding: '4px 6px', flexShrink: 0 }}
-            >
-              <Icon name="external-link" size={14} />
-            </a>
-          )}
-          {hasExistingLink && (
+          >
+            <Icon name="link" size={13.5} style={{ color: 'var(--sel-bar-mute)', flexShrink: 0 }} />
+            <input
+              type="url"
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleApplyLinkConfirm();
+                }
+                if (e.key === 'Escape') {
+                  setShowLinkInput(false);
+                  setLinkBarPos(null);
+                  editingAnchorRef.current = null;
+                }
+              }}
+              placeholder="https://example.com"
+              autoFocus
+              style={{
+                flex: 1,
+                minWidth: 0,
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--sel-bar-ink)',
+                fontSize: 12.5,
+                outline: 'none',
+                height: 26
+              }}
+            />
+            {hasExistingLink && linkUrl.trim() && (
+              <a
+                href={/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(linkUrl.trim()) ? linkUrl.trim() : `https://${linkUrl.trim()}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="sel-btn"
+                title="Open link"
+                aria-label="Open link"
+                style={{ width: 26, height: 26, flexShrink: 0 }}
+              >
+                <Icon name="external-link" size={13} />
+              </a>
+            )}
+            {hasExistingLink && (
+              <button
+                type="button"
+                className="sel-btn danger"
+                onClick={handleUnlink}
+                title="Remove link"
+                aria-label="Remove link"
+                style={{ width: 26, height: 26, flexShrink: 0 }}
+              >
+                <Icon name="unlink" size={13} />
+              </button>
+            )}
             <button
               type="button"
-              className="btn ghost danger"
-              onClick={handleUnlink}
-              title="Remove link"
-              aria-label="Remove link"
-              style={{ padding: '4px 7px', flexShrink: 0 }}
+              className="sel-btn active"
+              onClick={handleApplyLinkConfirm}
+              style={{ height: 26, padding: '0 9px', fontSize: 11.5, fontWeight: 600, flexShrink: 0 }}
             >
-              <Icon name="unlink" size={14} />
+              {hasExistingLink ? t.save : t.addTag}
             </button>
-          )}
-          <button
-            type="button"
-            className="btn pri"
-            onClick={handleApplyLinkConfirm}
-            style={{ padding: '5px 11px', fontSize: 12, flexShrink: 0 }}
-          >
-            {hasExistingLink ? t.save : t.addTag}
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => {
-              setShowLinkInput(false);
-              editingAnchorRef.current = null;
-            }}
-            style={{ padding: '4px 6px', flexShrink: 0 }}
-          >
-            <Icon name="x" size={14} />
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              className="sel-btn"
+              onClick={() => {
+                setShowLinkInput(false);
+                setLinkBarPos(null);
+                editingAnchorRef.current = null;
+              }}
+              aria-label={t.cancel}
+              style={{ width: 24, height: 24, flexShrink: 0 }}
+            >
+              <Icon name="x" size={13} />
+            </button>
+          </div>
+        );
+      })()}
 
-      {/* Compact Single-Row Table Editing Menu (Shown when cursor is inside a table) */}
-      {activeTable && (
+      {/* Floating Single-Row Table Editing Menu Positioned Directly Above Active Table */}
+      {activeTable && activeTableRect && activeTableRect.bottom > 56 && activeTableRect.top < window.innerHeight - 40 && (
         <div
+          ref={tableBarRef}
+          className="table-floating-bar"
           style={{
-            background: 'var(--sunk)',
+            position: 'fixed',
+            top: Math.max(
+              isMobile ? 56 : 112,
+              Math.min(activeTableRect.top - 40, window.innerHeight - 54)
+            ),
+            left:
+              window.innerWidth < 540
+                ? '50%'
+                : Math.min(
+                    Math.max(210, activeTableRect.left + activeTableRect.width / 2),
+                    Math.max(210, window.innerWidth - 210)
+                  ),
+            transform: 'translateX(-50%)',
+            zIndex: 72,
+            background: 'var(--elevated)',
             border: '1px solid var(--line-strong)',
             borderRadius: 10,
-            padding: '4px 8px',
+            padding: '3px 6px',
             display: 'flex',
             alignItems: 'center',
-            gap: 4,
+            gap: 3,
             flexWrap: 'nowrap',
             overflowX: 'auto',
+            maxWidth: 'calc(100vw - 24px)',
             scrollbarWidth: 'none',
             whiteSpace: 'nowrap',
-            marginBottom: 12,
-            animation: 'fadeIn 0.15s ease'
+            boxShadow: '0 6px 20px rgba(0, 0, 0, 0.12)',
+            animation: 'fadeIn 0.14s ease'
           }}
           onMouseDown={(e) => e.preventDefault()}
         >
@@ -2264,12 +2870,11 @@ export function NoteView({
               display: 'inline-flex',
               alignItems: 'center',
               gap: 4,
-              paddingRight: 4,
+              padding: '0 4px',
               flexShrink: 0
             }}
           >
-            <Icon name="table" size={14} />
-            <span>{t.table}</span>
+            <Icon name="table" size={13} />
           </span>
 
           <div className="wysiwyg-sep" />
@@ -2280,10 +2885,10 @@ export function NoteView({
             onClick={() => handleAddRow(true)}
             onMouseDown={(e) => e.preventDefault()}
             title={t.rowAbove}
-            style={{ fontSize: 12, padding: '0 8px', display: 'inline-flex', alignItems: 'center', gap: 3, width: 'auto' }}
+            style={{ fontSize: 11.5, padding: '0 7px', display: 'inline-flex', alignItems: 'center', gap: 2, width: 'auto', height: 26 }}
           >
             <span>+Row</span>
-            <Icon name="chevron-up" size={12} />
+            <Icon name="chevron-up" size={11} />
           </button>
           <button
             type="button"
@@ -2291,10 +2896,10 @@ export function NoteView({
             onClick={() => handleAddRow(false)}
             onMouseDown={(e) => e.preventDefault()}
             title={t.rowBelow}
-            style={{ fontSize: 12, padding: '0 8px', display: 'inline-flex', alignItems: 'center', gap: 3, width: 'auto' }}
+            style={{ fontSize: 11.5, padding: '0 7px', display: 'inline-flex', alignItems: 'center', gap: 2, width: 'auto', height: 26 }}
           >
             <span>+Row</span>
-            <Icon name="chevron-down" size={12} />
+            <Icon name="chevron-down" size={11} />
           </button>
           <button
             type="button"
@@ -2302,7 +2907,7 @@ export function NoteView({
             onClick={handleDeleteRow}
             onMouseDown={(e) => e.preventDefault()}
             title={t.deleteRow}
-            style={{ fontSize: 12, padding: '0 8px', color: 'var(--mute)', width: 'auto' }}
+            style={{ fontSize: 11.5, padding: '0 7px', color: 'var(--mute)', width: 'auto', height: 26 }}
           >
             −Row
           </button>
@@ -2315,10 +2920,10 @@ export function NoteView({
             onClick={() => handleAddColumn(true)}
             onMouseDown={(e) => e.preventDefault()}
             title={t.colLeft}
-            style={{ fontSize: 12, padding: '0 8px', display: 'inline-flex', alignItems: 'center', gap: 3, width: 'auto' }}
+            style={{ fontSize: 11.5, padding: '0 7px', display: 'inline-flex', alignItems: 'center', gap: 2, width: 'auto', height: 26 }}
           >
             <span>+Col</span>
-            <Icon name="chevron-left" size={12} />
+            <Icon name="chevron-left" size={11} />
           </button>
           <button
             type="button"
@@ -2326,10 +2931,10 @@ export function NoteView({
             onClick={() => handleAddColumn(false)}
             onMouseDown={(e) => e.preventDefault()}
             title={t.colRight}
-            style={{ fontSize: 12, padding: '0 8px', display: 'inline-flex', alignItems: 'center', gap: 3, width: 'auto' }}
+            style={{ fontSize: 11.5, padding: '0 7px', display: 'inline-flex', alignItems: 'center', gap: 2, width: 'auto', height: 26 }}
           >
             <span>+Col</span>
-            <Icon name="chevron-right" size={12} />
+            <Icon name="chevron-right" size={11} />
           </button>
           <button
             type="button"
@@ -2337,12 +2942,12 @@ export function NoteView({
             onClick={handleDeleteColumn}
             onMouseDown={(e) => e.preventDefault()}
             title={t.deleteCol}
-            style={{ fontSize: 12, padding: '0 8px', color: 'var(--mute)', width: 'auto' }}
+            style={{ fontSize: 11.5, padding: '0 7px', color: 'var(--mute)', width: 'auto', height: 26 }}
           >
             −Col
           </button>
 
-          <div className="wysiwyg-sep" style={{ marginLeft: 'auto' }} />
+          <div className="wysiwyg-sep" />
 
           <button
             type="button"
@@ -2351,9 +2956,9 @@ export function NoteView({
             onMouseDown={(e) => e.preventDefault()}
             title={t.deleteTable}
             aria-label={t.deleteTable}
-            style={{ color: '#dc2626', padding: '0 7px' }}
+            style={{ color: '#dc2626', padding: '0 6px', height: 26 }}
           >
-            <Icon name="trash" size={14} />
+            <Icon name="trash" size={13} />
           </button>
         </div>
       )}
@@ -2392,134 +2997,6 @@ export function NoteView({
         }}
       />
 
-      {/* Note-Specific Scrapbook Highlights (can be inserted directly into this note) */}
-      {noteScrap.length > 0 && (
-        <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
-          <button
-            type="button"
-            onClick={() => setIsNoteScrapOpen((v) => !v)}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 8,
-              marginBottom: isNoteScrapOpen ? 10 : 0,
-              padding: '2px 0'
-            }}
-          >
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                fontSize: 11.5,
-                fontWeight: 600,
-                color: 'var(--mute)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em'
-              }}
-            >
-              <Icon name="bookmark" size={13} style={{ color: 'var(--accent)' }} />
-              <span>{t.scrapbook} ({noteScrap.length})</span>
-            </span>
-            <Icon
-              name={isNoteScrapOpen ? 'chevron-down' : 'chevron-right'}
-              size={14}
-              style={{ color: 'var(--mute)' }}
-            />
-          </button>
-
-          {isNoteScrapOpen &&
-            noteScrap.map((item) => (
-              <div
-                key={item.id}
-                className="card"
-                style={{
-                  padding: '12px 14px',
-                  marginBottom: 8,
-                  background: 'var(--surface)'
-                }}
-              >
-                <q style={{ fontSize: 14, lineHeight: 1.55 }}>{item.text}</q>
-                <div className="m" style={{ marginTop: 8 }}>
-                  <a
-                    href={item.sourceUrl || 'https://en.wikipedia.org/wiki/Note-taking'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {item.sourceTitle || t.research}
-                  </a>
-                  {item.rev && (
-                    <span className="chip" style={{ fontSize: 11, padding: '1px 7px' }}>
-                      <Icon name="check" size={10} />
-                      <span>Added</span>
-                    </span>
-                  )}
-                  <span style={{ flex: 1 }} />
-                  {onDeleteScrapItem && (
-                    <button
-                      type="button"
-                      className="btn ghost"
-                      onClick={() => onDeleteScrapItem(item.id)}
-                      title={t.delete}
-                      aria-label={t.delete}
-                      style={{ padding: '4px 6px' }}
-                    >
-                      <Icon name="trash" size={13} />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn pri"
-                    onClick={() => handleInsertScrapIntoNote(item)}
-                    onMouseDown={(e) => e.preventDefault()}
-                    style={{ padding: '5px 10px', fontSize: 12 }}
-                  >
-                    <Icon name="plus" size={13} />
-                    <span>{t.insertIntoNote}</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-        </div>
-      )}
-
-      {/* Attached Wikipedia / Reference Quotes */}
-      {note.ev && note.ev.length > 0 && (
-        <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              color: 'var(--mute)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-              marginBottom: 8
-            }}
-          >
-            {t.attachedEvidence}
-          </div>
-          {note.ev.map((i: ScrapItem) => (
-            <div className="quote group" key={i.id} style={{ position: 'relative' }}>
-              &ldquo;{i.text}&rdquo;
-              <small>
-                {(i.sourceTitle || 'Wikipedia') + (i.sourceUrl ? ` · ${i.sourceUrl}` : '')}
-              </small>
-              <button
-                type="button"
-                className="del-btn"
-                onClick={() => handleRemoveEvidence(i.id)}
-                title={t.delete}
-                aria-label={t.delete}
-              >
-                <Icon name="x" size={13} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
       {/* CUSTOM FLOATING ICON-ONLY SELECTION TOOLBAR */}
       {selectionRange && (
         <CustomSelectionToolbar
@@ -2534,7 +3011,7 @@ export function NoteView({
           onApplyBold={() => applyCommand('bold')}
           onApplyItalic={() => applyCommand('italic')}
           onApplyUnderline={() => applyCommand('underline')}
-          onApplyQuote={() => applyCommand('formatBlock', '<blockquote>')}
+          onApplyQuote={toggleBlockquote}
           onApplyLink={() => openLinkEditor()}
           onApplyTextColor={applyTextColor}
           onApplyHighlight={applyHighlightColor}
@@ -2545,6 +3022,7 @@ export function NoteView({
       {/* MOBILE BOTTOM EDITOR DOCK (< 768px) */}
       {isMobile && (
         <div
+          className="mobile-editor-dock"
           style={{
             position: 'fixed',
             bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
@@ -2776,7 +3254,7 @@ export function NoteView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => applyCommand('formatBlock', activeFormats.quote ? '<p>' : '<blockquote>')}
+                  onClick={toggleBlockquote}
                   className={`btn ghost ${activeFormats.quote ? 'on' : ''}`}
                   style={{ justifyContent: 'center' }}
                   title={t.quote}
@@ -2794,7 +3272,7 @@ export function NoteView({
                 </button>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 5 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 4 }}>
                 <button
                   type="button"
                   onClick={() => applyCommand('insertOrderedList')}
@@ -2812,6 +3290,15 @@ export function NoteView({
                   title="Bullet List"
                 >
                   <Icon name="list" size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={insertChecklist}
+                  className={`btn ghost ${activeFormats.todo ? 'on' : ''}`}
+                  style={{ justifyContent: 'center', padding: '6px 4px' }}
+                  title={t.checklist}
+                >
+                  <Icon name="check-square" size={15} />
                 </button>
                 <button
                   type="button"
@@ -2978,101 +3465,134 @@ export function NoteView({
           />
           <div
             ref={mediaBarRef}
+            className="media-floating-bar"
             onMouseDown={(e) => e.preventDefault()}
             style={{
               position: 'fixed',
               top:
                 selectedMediaRect.top > 70
-                  ? Math.max(8, selectedMediaRect.top - 48)
-                  : Math.min(window.innerHeight - 60, selectedMediaRect.bottom + 8),
+                  ? Math.max(8, selectedMediaRect.top - 42)
+                  : Math.min(window.innerHeight - 54, selectedMediaRect.bottom + 8),
               left:
                 window.innerWidth < 520
                   ? '50%'
                   : Math.min(
-                      Math.max(180, selectedMediaRect.left + selectedMediaRect.width / 2),
-                      Math.max(180, window.innerWidth - 180)
+                      Math.max(210, selectedMediaRect.left + selectedMediaRect.width / 2),
+                      Math.max(210, window.innerWidth - 210)
                     ),
               transform: 'translateX(-50%)',
               zIndex: 75,
-              background: 'var(--elevated)',
-              border: '1px solid var(--line-strong)',
-              borderRadius: 10,
-              padding: '4px 6px',
+              borderRadius: 9,
+              padding: '3px 5px',
               display: 'flex',
               alignItems: 'center',
-              gap: 4,
+              gap: 2,
               maxWidth: 'calc(100vw - 24px)',
               overflowX: 'auto',
               whiteSpace: 'nowrap',
-              animation: 'fadeIn 0.14s ease'
+              animation: 'fadeIn 0.12s ease'
             }}
           >
+            {/* Wrap / Align Left, Center, Right */}
+            {(
+              [
+                { align: 'left' as const, icon: 'align-left', title: 'Align Left (wrap text on right)' },
+                { align: 'center' as const, icon: 'align-center', title: 'Center' },
+                { align: 'right' as const, icon: 'align-right', title: 'Align Right (wrap text on left)' }
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.align}
+                type="button"
+                className={`sel-btn ${selectedMediaMeta.align === opt.align ? 'active' : ''}`}
+                onClick={() => {
+                  const img = selectedMediaElRef.current;
+                  if (img) handleAlignMedia(img, opt.align);
+                }}
+                title={opt.title}
+                aria-label={opt.title}
+                style={{ width: 26, height: 26 }}
+              >
+                <Icon name={opt.icon} size={13.5} />
+              </button>
+            ))}
+
+            <div style={{ width: 1, height: 14, background: 'var(--sel-bar-div)', margin: '0 2px' }} />
+
             <button
               type="button"
-              className="btn ghost"
+              className="sel-btn"
               onClick={() => {
                 const img = selectedMediaElRef.current;
                 if (!img) return;
                 if (selectedMediaMeta.isScribble) openScribbleEditor(img);
                 else openMediaEditor(img, 'draw');
               }}
-              style={{ padding: '5px 8px', fontSize: 12 }}
+              style={{ height: 26, padding: '0 7px', fontSize: 11.5, fontWeight: 500 }}
               title={selectedMediaMeta.isScribble ? 'Edit sketch' : 'Markup / Edit'}
             >
-              <Icon name={selectedMediaMeta.isScribble ? 'scribble' : 'pen'} size={13} />
+              <Icon name={selectedMediaMeta.isScribble ? 'scribble' : 'pen'} size={12.5} />
               <span>Edit</span>
             </button>
 
             <button
               type="button"
-              className="btn ghost"
+              className="sel-btn"
               onClick={() => {
                 const img = selectedMediaElRef.current;
                 if (img) openMediaEditor(img, 'crop');
               }}
-              style={{ padding: '5px 8px', fontSize: 12 }}
+              style={{ height: 26, padding: '0 7px', fontSize: 11.5, fontWeight: 500 }}
               title="Crop & Rotate"
             >
-              <Icon name="crop" size={13} />
+              <Icon name="crop" size={12.5} />
               <span>Crop</span>
             </button>
 
-            <div style={{ width: 1, height: 16, background: 'var(--line)' }} />
+            <div style={{ width: 1, height: 14, background: 'var(--sel-bar-div)', margin: '0 2px' }} />
 
-            {[
-              { label: 'S', pct: 40 },
-              { label: 'M', pct: 65 },
-              { label: 'L', pct: 85 },
-              { label: '100%', pct: 100 }
-            ].map((sz) => (
+            {(selectedMediaMeta.align === 'center'
+              ? [
+                  { label: 'S', pct: 40 },
+                  { label: 'M', pct: 65 },
+                  { label: 'L', pct: 85 },
+                  { label: '100%', pct: 100 }
+                ]
+              : [
+                  { label: 'S', pct: 34 },
+                  { label: 'M', pct: 46 },
+                  { label: 'L', pct: 55 },
+                  { label: '100%', pct: 100 }
+                ]
+            ).map((sz) => (
               <button
-                key={sz.pct}
+                key={sz.label}
                 type="button"
-                className={`chip chip-btn ${selectedMediaMeta.widthPct === sz.pct ? 'on' : ''}`}
+                className={`sel-btn ${selectedMediaMeta.widthPct === sz.pct ? 'active' : ''}`}
                 onClick={() => {
                   const img = selectedMediaElRef.current;
                   if (img) handleResizeMedia(img, sz.pct);
                 }}
-                style={{ fontSize: 11, padding: '2px 6px' }}
+                style={{ height: 24, padding: '0 6px', fontSize: 11, fontWeight: 500 }}
               >
                 {sz.label}
               </button>
             ))}
 
-            <div style={{ width: 1, height: 16, background: 'var(--line)' }} />
+            <div style={{ width: 1, height: 14, background: 'var(--sel-bar-div)', margin: '0 2px' }} />
 
             <button
               type="button"
-              className="btn ghost danger"
+              className="sel-btn danger"
               onClick={() => {
                 const img = selectedMediaElRef.current;
                 if (img) requestDeleteMediaElement(img);
               }}
               title={t.delete}
               aria-label={t.delete}
-              style={{ padding: '5px 7px' }}
+              style={{ width: 26, height: 26 }}
             >
-              <Icon name="trash" size={14} />
+              <Icon name="trash" size={13.5} />
             </button>
           </div>
         </>

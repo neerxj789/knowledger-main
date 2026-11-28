@@ -14,6 +14,21 @@ interface ScrapbookProps {
   onToggleReview?: (id: number) => void;
 }
 
+const GENERAL_HIGHLIGHTS_LABEL: Record<AppLanguage, string> = {
+  en: 'General Highlights',
+  es: 'Resaltados generales',
+  fr: 'Extraits généraux',
+  de: 'Allgemeine Ausschnitte',
+  it: 'Ritagli generali',
+  pt: 'Destaques gerais',
+  hi: 'सामान्य हाइलाइट्स',
+  ja: '一般ハイライト',
+  ko: '일반 하이라이트',
+  zh: '常规摘录',
+  ar: 'مقتطفات عامة',
+  ru: 'Общие выдержки'
+};
+
 const fmt = (t: number) =>
   new Date(t).toLocaleString(undefined, {
     month: 'short',
@@ -34,7 +49,15 @@ export function Scrapbook({
 }: ScrapbookProps) {
   const t = TRANSLATIONS[language] || TRANSLATIONS.en;
   const [f, setF] = useState<'all' | 'highlight' | 'new'>('all');
-  const [isGeneralOpen, setIsGeneralOpen] = useState(false);
+  const [isGeneralOpen, setIsGeneralOpen] = useState(true);
+  const [collapsedNoteIds, setCollapsedNoteIds] = useState<Record<number, boolean>>({});
+
+  const toggleNoteGroup = (noteId: number) => {
+    setCollapsedNoteIds((prev) => ({
+      ...prev,
+      [noteId]: !prev[noteId]
+    }));
+  };
 
   const list = scrap.filter((i) => {
     if (f === 'all') return true;
@@ -138,55 +161,107 @@ export function Scrapbook({
         </div>
       )}
 
-      {/* Per-Note Scrapbooks */}
-      {noteGroups.map(({ note, items }) => (
-        <div key={note.id} style={{ marginBottom: 22 }}>
+      {/* Per-Note Collapsible Scrapbook Accordions */}
+      {noteGroups.map(({ note, items }) => {
+        const isOpen = !collapsedNoteIds[note.id];
+        return (
           <div
+            key={note.id}
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              marginBottom: 10,
-              paddingBottom: 6,
-              borderBottom: '1px solid var(--line)'
+              marginBottom: 14,
+              border: '1px solid var(--line)',
+              borderRadius: 11,
+              background: 'var(--surface)',
+              overflow: 'hidden'
             }}
           >
-            <button
-              type="button"
-              onClick={() => onOpenNote?.(note.id)}
+            <div
+              role="button"
+              tabIndex={0}
+              aria-expanded={isOpen}
+              onClick={() => toggleNoteGroup(note.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  toggleNoteGroup(note.id);
+                }
+              }}
               style={{
-                display: 'inline-flex',
+                width: '100%',
+                display: 'flex',
                 alignItems: 'center',
-                gap: 8,
-                fontSize: 15,
-                fontWeight: 600,
-                color: 'var(--ink)',
-                textAlign: 'left',
-                minWidth: 0
+                justifyContent: 'space-between',
+                gap: 10,
+                padding: '12px 14px',
+                cursor: 'pointer',
+                background: 'var(--surface)'
               }}
             >
-              <Icon name="file-text" size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {note.title || t.untitledNote}
-              </span>
-            </button>
-            <span className="chip" style={{ flexShrink: 0 }}>
-              {items.length}
-            </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                <Icon name="file-text" size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                <span
+                  style={{
+                    fontSize: 14.5,
+                    fontWeight: 600,
+                    color: 'var(--ink)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {note.title || t.untitledNote}
+                </span>
+                <span
+                  className="tabular-nums"
+                  style={{ fontSize: 12, color: 'var(--mute)', flexShrink: 0 }}
+                >
+                  · {items.length}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                {onOpenNote && (
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenNote(note.id);
+                    }}
+                    title={note.title || t.untitledNote}
+                    style={{ padding: '4px 8px', fontSize: 12 }}
+                  >
+                    <Icon name="external-link" size={13} />
+                  </button>
+                )}
+                <span className={`scrap-accordion-chevron ${isOpen ? 'open' : ''}`} aria-hidden="true">
+                  <Icon name="chevron-down" size={14} />
+                </span>
+              </div>
+            </div>
+
+            {isOpen && (
+              <div
+                style={{
+                  padding: '12px 12px 4px',
+                  borderTop: '1px solid var(--line)',
+                  background: 'var(--bg)'
+                }}
+              >
+                {items.map((i) => renderScrapCard(i, note))}
+              </div>
+            )}
           </div>
+        );
+      })}
 
-          {items.map((i) => renderScrapCard(i, note))}
-        </div>
-      ))}
-
-      {/* General Highlights Dropdown (below all notes' scrapbooks) */}
+      {/* General Highlights Collapsible Accordion */}
       {generalItems.length > 0 && (
         <div
           style={{
-            marginTop: noteGroups.length > 0 ? 24 : 4,
+            marginTop: noteGroups.length > 0 ? 16 : 4,
             border: '1px solid var(--line)',
-            borderRadius: 10,
+            borderRadius: 11,
             background: 'var(--surface)',
             overflow: 'hidden'
           }}
@@ -201,23 +276,27 @@ export function Scrapbook({
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 10,
-              padding: '12px 16px',
+              padding: '12px 14px',
               textAlign: 'left',
               background: 'var(--surface)'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Icon name="bookmark" size={15} style={{ color: 'var(--accent)' }} />
-              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>
-                General Highlights
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <Icon name="bookmark" size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+              <span style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink)' }}>
+                {GENERAL_HIGHLIGHTS_LABEL[language] || GENERAL_HIGHLIGHTS_LABEL.en}
               </span>
-              <span className="chip">{generalItems.length}</span>
+              <span
+                className="tabular-nums"
+                style={{ fontSize: 12, color: 'var(--mute)', flexShrink: 0 }}
+              >
+                · {generalItems.length}
+              </span>
             </div>
-            <Icon
-              name={isGeneralOpen ? 'chevron-down' : 'chevron-right'}
-              size={16}
-              style={{ color: 'var(--mute)' }}
-            />
+
+            <span className={`scrap-accordion-chevron ${isGeneralOpen ? 'open' : ''}`} aria-hidden="true">
+              <Icon name="chevron-down" size={14} />
+            </span>
           </button>
 
           {isGeneralOpen && (

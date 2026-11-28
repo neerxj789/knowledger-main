@@ -8,7 +8,7 @@ import {
   AppLanguage,
   UserProfile
 } from './types';
-import { DEFAULT_ARTICLE, NOTES0, SCRAP0 } from './data/initialData';
+import { NOTES0, SCRAP0 } from './data/initialData';
 import { TRANSLATIONS } from './i18n/translations';
 import {
   initSqliteDb,
@@ -97,8 +97,8 @@ export default function App() {
   const [sel, setSel] = useState<SelectionState | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
-  // Wikipedia Research Browser state
-  const [currentArticle, setCurrentArticle] = useState<Article>(DEFAULT_ARTICLE);
+  // Research Browser state (null = Browser Home start page)
+  const [currentArticle, setCurrentArticle] = useState<Article | null>(null);
 
   // Search & Filter
   const [noteSearch, setNoteSearch] = useState('');
@@ -276,10 +276,13 @@ export default function App() {
     });
   };
 
-  // Active note
+  // Active note (scoped to current bucket on desktop so Notes / Archived Notes never bleed into each other)
   const isArchiveView = wide ? view === 'archive' : screen === 'archive';
   const visibleNotes = notes.filter((n) => (isArchiveView ? !!n.archived : !n.archived));
-  const activeNote = notes.find((n) => n.id === nid) || visibleNotes[0];
+  const activeNote =
+    !wide && screen === 'editor'
+      ? notes.find((n) => n.id === nid) || visibleNotes[0]
+      : visibleNotes.find((n) => n.id === nid) || visibleNotes[0];
 
   const editNote = (partial: Partial<Note>) => {
     if (!activeNote) return;
@@ -401,8 +404,9 @@ export default function App() {
         prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
       );
     } else {
+      const clicked = notes.find((n) => n.id === id);
       setNid(id);
-      setView('note');
+      setView(clicked?.archived ? 'archive' : 'note');
       if (!wide) setScreen('editor');
     }
   };
@@ -549,8 +553,8 @@ export default function App() {
       text: sel.text,
       at: Date.now(),
       rev: false,
-      sourceTitle: currentArticle.title,
-      sourceUrl: currentArticle.url,
+      sourceTitle: currentArticle?.title || t.research,
+      sourceUrl: currentArticle?.url || '',
       noteId: targetNote?.id
     };
     setScrap((s) => [it, ...s]);
@@ -738,7 +742,7 @@ export default function App() {
     if (!sel) return null;
     return (
       <CustomSelectionToolbar
-        coord={{ x: sel.x, y: sel.y, text: sel.text }}
+        coord={{ x: sel.x, y: sel.y, bottom: sel.bottom, text: sel.text }}
         language={language}
         onClose={() => setSel(null)}
         isEditable={false}
@@ -785,6 +789,8 @@ export default function App() {
     );
   };
 
+  const unreviewedScrapCount = scrap.filter((s) => !s.rev).length;
+
   // Desktop Top Segmented Switch (Notes / Scrapbook only)
   const renderSeg = () => (
     <div className="seg">
@@ -799,8 +805,17 @@ export default function App() {
         type="button"
         className={view === 'scrap' ? 'on' : ''}
         onClick={() => setView('scrap')}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
       >
-        {t.scrapbook}
+        <span>{t.scrapbook}</span>
+        {scrap.length > 0 && (
+          <span
+            className={`scrap-toggle-badge ${unreviewedScrapCount > 0 ? 'has-new' : ''}`}
+            aria-label={`${scrap.length} ${t.scrapbook}`}
+          >
+            {scrap.length}
+          </span>
+        )}
       </button>
     </div>
   );
@@ -934,7 +949,16 @@ export default function App() {
             <Icon name={item.icon} size={17} />
             <span>{item.name}</span>
             {item.count != null && item.count > 0 && (
-              <span className="count">{item.count}</span>
+              <span
+                className={
+                  item.key === 'scrap' && unreviewedScrapCount > 0
+                    ? 'scrap-toggle-badge has-new'
+                    : 'count tabular-nums'
+                }
+                style={item.key === 'scrap' ? { marginLeft: 'auto' } : undefined}
+              >
+                {item.count}
+              </span>
             )}
           </button>
         ))}
@@ -1213,6 +1237,7 @@ export default function App() {
               <NoteView
                 note={activeNote}
                 language={language}
+                theme={theme}
                 edit={editNote}
                 noteScrap={scrap.filter((s) => s.noteId === activeNote.id)}
                 onDeleteScrapItem={requestDeleteScrap}
@@ -1241,18 +1266,32 @@ export default function App() {
                     color: 'var(--mute)'
                   }}
                 >
-                  <Icon name="file-text" size={26} />
+                  <Icon name={isArchiveView ? 'archive' : 'file-text'} size={26} />
                 </div>
-                <div style={{ marginTop: 14, fontWeight: 500, color: 'var(--ink)' }}>{t.noNotes}</div>
-                <button
-                  type="button"
-                  className="btn pri"
-                  style={{ marginTop: 14 }}
-                  onClick={() => createNewNote()}
-                >
-                  <Icon name="pencil" size={14} />
-                  <span>{t.newNote}</span>
-                </button>
+                <div style={{ marginTop: 14, fontSize: 15, fontWeight: 500, color: 'var(--ink)' }}>
+                  {t.noNotes}
+                </div>
+                {isArchiveView ? (
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ marginTop: 14 }}
+                    onClick={() => setView('note')}
+                  >
+                    <Icon name="file-text" size={14} />
+                    <span>{t.notes}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn pri"
+                    style={{ marginTop: 14 }}
+                    onClick={() => createNewNote()}
+                  >
+                    <Icon name="pencil" size={14} />
+                    <span>{t.newNote}</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -1404,18 +1443,35 @@ export default function App() {
                   color: 'var(--mute)'
                 }}
               >
-                <Icon name="file-text" size={24} />
+                <Icon name={screen === 'archive' ? 'archive' : 'file-text'} size={24} />
               </div>
-              <div style={{ marginTop: 12, fontWeight: 500, color: 'var(--ink)' }}>{t.noNotes}</div>
-              <button
-                type="button"
-                className="btn pri"
-                style={{ marginTop: 14 }}
-                onClick={() => createNewNote()}
-              >
-                <Icon name="pencil" size={14} />
-                <span>{t.newNote}</span>
-              </button>
+              <div style={{ marginTop: 12, fontSize: 15, fontWeight: 500, color: 'var(--ink)' }}>
+                {t.noNotes}
+              </div>
+              {screen === 'archive' ? (
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ marginTop: 14 }}
+                  onClick={() => {
+                    setView('note');
+                    setScreen('home');
+                  }}
+                >
+                  <Icon name="file-text" size={14} />
+                  <span>{t.notes}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn pri"
+                  style={{ marginTop: 14 }}
+                  onClick={() => createNewNote()}
+                >
+                  <Icon name="pencil" size={14} />
+                  <span>{t.newNote}</span>
+                </button>
+              )}
             </div>
           ) : (
             <div className={list ? 'listv' : 'masonry'}>
@@ -1551,7 +1607,7 @@ export default function App() {
 
         {screen === 'library' && (
           <div className="card" onClick={() => setMobileDrawer('half')}>
-            {currentArticle.thumbnail && (
+            {currentArticle?.thumbnail && (
               <img
                 src={currentArticle.thumbnail}
                 alt={currentArticle.title}
@@ -1565,14 +1621,17 @@ export default function App() {
                 }}
               />
             )}
-            <h3>{currentArticle.title}</h3>
+            <h3>{currentArticle?.title || t.researchBrowser}</h3>
             <p>
-              {currentArticle.source === 'archive'
-                ? t.sourceArchive
-                : currentArticle.source === 'openalex'
-                ? t.sourceOpenAlex
-                : t.sourceWikipedia}{' '}
-              · {currentArticle.url}
+              {currentArticle
+                ? `${
+                    currentArticle.source === 'archive'
+                      ? t.sourceArchive
+                      : currentArticle.source === 'openalex'
+                      ? t.sourceOpenAlex
+                      : t.sourceWikipedia
+                  } · ${currentArticle.url}`
+                : `${t.sourceWikipedia} · ${t.sourceOpenAlex} · ${t.sourceArchive}`}
             </p>
             <div style={{ marginTop: 12 }}>
               <button type="button" className="btn pri" style={{ width: '100%', justifyContent: 'center' }}>
@@ -1614,8 +1673,27 @@ export default function App() {
             setMobileDrawer('closed');
             setScreen('scrapbook');
           }}
+          style={{ position: 'relative' }}
         >
-          <Icon name="bookmark" size={20} />
+          <span style={{ position: 'relative', display: 'inline-flex' }}>
+            <Icon name="bookmark" size={20} />
+            {scrap.length > 0 && (
+              <span
+                className={`scrap-toggle-badge ${unreviewedScrapCount > 0 ? 'has-new' : ''}`}
+                style={{
+                  position: 'absolute',
+                  top: -5,
+                  right: -11,
+                  minWidth: 15,
+                  height: 15,
+                  fontSize: 9.5,
+                  padding: '0 4px'
+                }}
+              >
+                {scrap.length}
+              </span>
+            )}
+          </span>
           <span>{t.scrapbook}</span>
         </button>
 
@@ -1641,6 +1719,7 @@ export default function App() {
           <NoteView
             note={activeNote}
             language={language}
+            theme={theme}
             edit={editNote}
             noteScrap={scrap.filter((s) => s.noteId === activeNote.id)}
             onDeleteScrapItem={requestDeleteScrap}

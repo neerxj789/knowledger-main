@@ -100,8 +100,9 @@ export function Reader({
 
       onSel({
         text: txt,
-        x: Math.min(Math.max(r.left + r.width / 2, 160), window.innerWidth - 160),
-        y: Math.max(r.top - 56, 10)
+        x: r.left + r.width / 2,
+        y: r.top,
+        bottom: r.bottom
       });
     }, 15);
   };

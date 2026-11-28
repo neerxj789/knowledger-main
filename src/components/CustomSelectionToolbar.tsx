@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { AppLanguage } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
 import { Icon } from './Icon';
@@ -6,6 +6,7 @@ import { Icon } from './Icon';
 export interface SelectionCoord {
   x: number;
   y: number;
+  bottom?: number;
   text: string;
 }
 
@@ -49,42 +50,165 @@ const HIGHLIGHT_COLORS = [
   { name: 'Clear', hex: 'transparent' }
 ];
 
+const OBSTACLE_SELECTORS = [
+  '.wysiwyg-toolbar',
+  '.bar',
+  '.mhead',
+  '.mnav',
+  '.rhead',
+  '.editor-header-bar',
+  '.mobile-editor-dock',
+  '.table-floating-bar',
+  '.media-floating-bar',
+  '.link-input-bar'
+].join(',');
+
+function getObstacleRects(selfEl: HTMLElement | null): DOMRect[] {
+  const nodes = document.querySelectorAll(OBSTACLE_SELECTORS);
+  const rects: DOMRect[] = [];
+  nodes.forEach((node) => {
+    if (selfEl && (node === selfEl || selfEl.contains(node))) return;
+    const el = node as HTMLElement;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return;
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      rects.push(r);
+    }
+  });
+  return rects;
+}
+
+function rectsOverlap(
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  obstacle: DOMRect,
+  pad = 4
+): boolean {
+  const right = left + width;
+  const bottom = top + height;
+  return !(
+    right <= obstacle.left - pad ||
+    left >= obstacle.right + pad ||
+    bottom <= obstacle.top - pad ||
+    top >= obstacle.bottom + pad
+  );
+}
+
 export function CustomSelectionToolbar({
   coord,
   language,
-  onClose,
+  isEditable = true,
   onCut,
   onCopy,
   onSelectAll,
-  onTranslate,
   onApplyBold,
   onApplyItalic,
-  onApplyUnderline,
   onApplyQuote,
   onApplyLink,
   onApplyTextColor,
   onApplyHighlight,
-  onToggleFont,
   onSaveEvidence
 }: CustomSelectionToolbarProps) {
   const t = TRANSLATIONS[language] || TRANSLATIONS.en;
-  const [mode, setMode] = useState<'actions' | 'format'>('actions');
   const [showColorPicker, setShowColorPicker] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
   useEffect(() => {
-    setMode('actions');
     setShowColorPicker(false);
   }, [coord?.text]);
 
+  useLayoutEffect(() => {
+    if (!coord) {
+      setPos(null);
+      return;
+    }
+
+    const computePosition = () => {
+      const el = toolbarRef.current;
+      const barW = el?.offsetWidth || (isEditable ? 236 : 110);
+      const barH = el?.offsetHeight || (showColorPicker ? 92 : 34);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const margin = 10;
+      const gap = 8;
+
+      const left = Math.min(Math.max(coord.x - barW / 2, margin), Math.max(margin, vw - barW - margin));
+      const selTop = coord.y;
+      const selBottom = coord.bottom ?? coord.y + 20;
+
+      const obstacles = getObstacleRects(el);
+      const isClear = (candidateTop: number) => {
+        if (candidateTop < margin || candidateTop + barH > vh - margin) return false;
+        return !obstacles.some((obs) => rectsOverlap(left, candidateTop, barW, barH, obs));
+      };
+
+      const aboveTop = selTop - barH - gap;
+      const belowTop = selBottom + gap;
+
+      // 1. Prefer right above selected text
+      if (isClear(aboveTop)) {
+        setPos({ left, top: aboveTop });
+        return;
+      }
+
+      // 2. Fall back to right below selected text
+      if (isClear(belowTop)) {
+        setPos({ left, top: belowTop });
+        return;
+      }
+
+      // 3. Find closest clear vertical slot avoiding all blocking controls (above or below)
+      const candidates: number[] = [];
+      obstacles.forEach((obs) => {
+        if (left + barW > obs.left - 4 && left < obs.right + 4) {
+          candidates.push(obs.bottom + 6);
+          candidates.push(obs.top - barH - 6);
+        }
+      });
+      candidates.push(margin, vh - barH - margin);
+
+      const validCandidates = candidates.filter((y) => isClear(y));
+      if (validCandidates.length > 0) {
+        const anchorMid = (selTop + selBottom) / 2;
+        validCandidates.sort(
+          (a, b) => Math.abs(a + barH / 2 - anchorMid) - Math.abs(b + barH / 2 - anchorMid)
+        );
+        setPos({ left, top: validCandidates[0] });
+        return;
+      }
+
+      // 4. Final safe viewport clamp
+      const fallbackTop =
+        aboveTop >= margin ? aboveTop : Math.min(Math.max(belowTop, margin), Math.max(margin, vh - barH - margin));
+      setPos({ left, top: fallbackTop });
+    };
+
+    computePosition();
+    window.addEventListener('resize', computePosition);
+    window.addEventListener('scroll', computePosition, true);
+    return () => {
+      window.removeEventListener('resize', computePosition);
+      window.removeEventListener('scroll', computePosition, true);
+    };
+  }, [coord, showColorPicker, isEditable]);
+
   if (!coord) return null;
 
-  const toolbarWidth = mode === 'actions' ? 210 : 280;
-  const clampedX = Math.min(
-    Math.max(coord.x, toolbarWidth / 2 + 12),
-    window.innerWidth - toolbarWidth / 2 - 12
+  const fallbackLeft = Math.min(
+    Math.max(coord.x - (isEditable ? 118 : 55), 10),
+    Math.max(10, window.innerWidth - (isEditable ? 246 : 120))
   );
-  const clampedY = Math.max(coord.y, 64);
+  const fallbackTop = Math.max(10, coord.y - 42);
+
+  const btnStyle: React.CSSProperties = {
+    width: 26,
+    height: 26,
+    borderRadius: 6
+  };
 
   return (
     <div
@@ -92,19 +216,18 @@ export function CustomSelectionToolbar({
       className="custom-selection-toolbar"
       style={{
         position: 'fixed',
-        left: clampedX,
-        top: clampedY,
-        transform: 'translate(-50%, -100%) translateY(-8px)',
+        left: pos ? pos.left : fallbackLeft,
+        top: pos ? pos.top : fallbackTop,
         zIndex: 99999,
-        borderRadius: 11,
-        padding: '4px 5px',
+        borderRadius: 9,
+        padding: '3px 4px',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         userSelect: 'none',
         WebkitUserSelect: 'none',
         WebkitTouchCallout: 'none',
-        animation: 'pop 0.14s cubic-bezier(0.16, 1, 0.3, 1)'
+        animation: 'fadeIn 0.12s ease'
       }}
       onMouseDown={(e) => {
         e.preventDefault();
@@ -118,9 +241,9 @@ export function CustomSelectionToolbar({
         e.stopPropagation();
       }}
     >
-      {/* Icon-Only Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-        {mode === 'actions' ? (
+      {/* Compact Primary Core Icon Row */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        {isEditable ? (
           <>
             <button
               type="button"
@@ -132,9 +255,9 @@ export function CustomSelectionToolbar({
               title={t.cut}
               aria-label={t.cut}
               className="sel-btn"
-              style={{ width: 32, height: 32 }}
+              style={btnStyle}
             >
-              <Icon name="scissors" size={15} />
+              <Icon name="scissors" size={13.5} />
             </button>
 
             <button
@@ -147,9 +270,9 @@ export function CustomSelectionToolbar({
               title={t.copy}
               aria-label={t.copy}
               className="sel-btn"
-              style={{ width: 32, height: 32 }}
+              style={btnStyle}
             >
-              <Icon name="copy" size={15} />
+              <Icon name="copy" size={13.5} />
             </button>
 
             <button
@@ -162,218 +285,183 @@ export function CustomSelectionToolbar({
               title={t.selectAll}
               aria-label={t.selectAll}
               className="sel-btn"
-              style={{ width: 32, height: 32 }}
+              style={btnStyle}
             >
-              <Icon name="select-all" size={16} />
+              <Icon name="select-all" size={14} />
             </button>
+
+            <div style={{ width: 1, height: 14, background: 'var(--sel-bar-div)', margin: '0 2px' }} />
 
             <button
               type="button"
               onClick={(e) => {
                 e.preventDefault();
-                onTranslate?.();
-              }}
-              onMouseDown={(e) => e.preventDefault()}
-              title={t.translate}
-              aria-label={t.translate}
-              className="sel-btn"
-              style={{ width: 32, height: 32 }}
-            >
-              <Icon name="languages" size={15} />
-            </button>
-
-            {onSaveEvidence && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onSaveEvidence();
-                }}
-                onMouseDown={(e) => e.preventDefault()}
-                title={t.highlight}
-                aria-label={t.highlight}
-                className="sel-btn"
-                style={{
-                  width: 32,
-                  height: 32,
-                  background: 'var(--sel-bar-save-bg)',
-                  border: '1px solid var(--sel-bar-edit-border)',
-                  color: 'var(--sel-bar-save-ink)'
-                }}
-              >
-                <Icon name="bookmark" size={15} />
-              </button>
-            )}
-
-            <div style={{ width: 1, height: 18, background: 'var(--sel-bar-div)', margin: '0 2px' }} />
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                setMode('format');
-                setShowColorPicker(false);
+                onApplyBold?.();
               }}
               onMouseDown={(e) => e.preventDefault()}
               title={t.bold}
-              aria-label="Format"
-              className="sel-btn sel-btn-edit"
-              style={{ width: 32, height: 32 }}
-            >
-              <Icon name="pencil" size={15} />
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('actions');
-                setShowColorPicker(false);
-              }}
-              onMouseDown={(e) => e.preventDefault()}
-              title={t.back}
-              aria-label={t.back}
+              aria-label={t.bold}
               className="sel-btn"
-              style={{ width: 30, height: 30, color: 'var(--sel-bar-mute)' }}
+              style={btnStyle}
             >
-              <Icon name="chevron-left" size={14} />
+              <Icon name="bold" size={13.5} />
             </button>
 
             <button
               type="button"
-              onClick={() => setShowColorPicker(!showColorPicker)}
+              onClick={(e) => {
+                e.preventDefault();
+                onApplyItalic?.();
+              }}
+              onMouseDown={(e) => e.preventDefault()}
+              title={t.italic}
+              aria-label={t.italic}
+              className="sel-btn"
+              style={btnStyle}
+            >
+              <Icon name="italic" size={13.5} />
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                setShowColorPicker((v) => !v);
+              }}
               onMouseDown={(e) => e.preventDefault()}
               title={t.textColor}
               aria-label={t.textColor}
               className="sel-btn"
               style={{
-                width: 30,
-                height: 30,
+                ...btnStyle,
                 background: showColorPicker ? 'var(--sel-bar-edit-bg)' : 'transparent',
                 border: showColorPicker
                   ? '1px solid var(--sel-bar-edit-border)'
                   : '1px solid transparent'
               }}
             >
-              <Icon name="palette" size={14} />
+              <Icon name="palette" size={13.5} />
             </button>
 
             <button
               type="button"
-              onClick={onToggleFont}
-              onMouseDown={(e) => e.preventDefault()}
-              title="Heading"
-              aria-label="Heading"
-              className="sel-btn"
-              style={{ width: 30, height: 30 }}
-            >
-              <Icon name="heading" size={14} />
-            </button>
-
-            <button
-              type="button"
-              onClick={onApplyBold}
-              onMouseDown={(e) => e.preventDefault()}
-              title={t.bold}
-              aria-label={t.bold}
-              className="sel-btn"
-              style={{ width: 30, height: 30 }}
-            >
-              <Icon name="bold" size={14} />
-            </button>
-
-            <button
-              type="button"
-              onClick={onApplyItalic}
-              onMouseDown={(e) => e.preventDefault()}
-              title={t.italic}
-              aria-label={t.italic}
-              className="sel-btn"
-              style={{ width: 30, height: 30 }}
-            >
-              <Icon name="italic" size={14} />
-            </button>
-
-            {onApplyUnderline && (
-              <button
-                type="button"
-                onClick={onApplyUnderline}
-                onMouseDown={(e) => e.preventDefault()}
-                title={t.underline}
-                aria-label={t.underline}
-                className="sel-btn"
-                style={{ width: 30, height: 30 }}
-              >
-                <Icon name="underline" size={14} />
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onApplyQuote}
-              onMouseDown={(e) => e.preventDefault()}
-              title={t.quote}
-              aria-label={t.quote}
-              className="sel-btn"
-              style={{ width: 30, height: 30 }}
-            >
-              <Icon name="quote" size={14} />
-            </button>
-
-            <button
-              type="button"
-              onClick={onApplyLink}
+              onClick={(e) => {
+                e.preventDefault();
+                onApplyLink?.();
+              }}
               onMouseDown={(e) => e.preventDefault()}
               title={t.link}
               aria-label={t.link}
               className="sel-btn"
-              style={{ width: 30, height: 30 }}
+              style={btnStyle}
             >
-              <Icon name="link" size={14} />
+              <Icon name="link" size={13.5} />
             </button>
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={(e) => {
+                e.preventDefault();
+                onApplyQuote?.();
+              }}
               onMouseDown={(e) => e.preventDefault()}
-              title={t.cancel}
-              aria-label={t.cancel}
+              title={t.quote}
+              aria-label={t.quote}
               className="sel-btn"
-              style={{ width: 28, height: 28, color: 'var(--sel-bar-mute)', marginLeft: 2 }}
+              style={btnStyle}
             >
-              <Icon name="x" size={13} />
+              <Icon name="quote" size={13.5} />
             </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                onCopy?.();
+              }}
+              onMouseDown={(e) => e.preventDefault()}
+              title={t.copy}
+              aria-label={t.copy}
+              className="sel-btn"
+              style={btnStyle}
+            >
+              <Icon name="copy" size={13.5} />
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectAll?.();
+              }}
+              onMouseDown={(e) => e.preventDefault()}
+              title={t.selectAll}
+              aria-label={t.selectAll}
+              className="sel-btn"
+              style={btnStyle}
+            >
+              <Icon name="select-all" size={14} />
+            </button>
+
+            {onSaveEvidence && (
+              <>
+                <div style={{ width: 1, height: 14, background: 'var(--sel-bar-div)', margin: '0 2px' }} />
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onSaveEvidence();
+                  }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  title={t.highlight}
+                  aria-label={t.highlight}
+                  className="sel-btn"
+                  style={{
+                    ...btnStyle,
+                    background: 'var(--sel-bar-save-bg)',
+                    border: '1px solid var(--sel-bar-edit-border)',
+                    color: 'var(--sel-bar-save-ink)'
+                  }}
+                >
+                  <Icon name="bookmark" size={13.5} />
+                </button>
+              </>
+            )}
           </>
         )}
       </div>
 
-      {/* Color Swatch Subpanel */}
-      {showColorPicker && (
+      {/* Compact Color Swatch Subpanel */}
+      {isEditable && showColorPicker && (
         <div
           style={{
             marginTop: 4,
-            padding: '8px 10px',
+            padding: '6px 6px 4px',
             borderTop: '1px solid var(--sel-bar-div)',
             display: 'flex',
             flexDirection: 'column',
-            gap: 6,
+            gap: 5,
             width: '100%',
             animation: 'fadeIn 0.12s ease'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Icon name="type" size={12} style={{ color: 'var(--sel-bar-mute)' }} />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            <Icon name="type" size={11} style={{ color: 'var(--sel-bar-mute)' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               {TEXT_COLORS.map((col) => (
                 <button
                   key={col.hex}
                   type="button"
-                  onClick={() => onApplyTextColor?.(col.hex)}
+                  onClick={() => {
+                    onApplyTextColor?.(col.hex);
+                    setShowColorPicker(false);
+                  }}
                   title={col.name}
                   style={{
-                    width: 17,
-                    height: 17,
+                    width: 15,
+                    height: 15,
                     borderRadius: 99,
                     background: col.hex,
                     border: '1.5px solid var(--sel-bar-border)',
@@ -384,18 +472,21 @@ export function CustomSelectionToolbar({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Icon name="highlighter" size={12} style={{ color: 'var(--sel-bar-mute)' }} />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            <Icon name="highlighter" size={11} style={{ color: 'var(--sel-bar-mute)' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               {HIGHLIGHT_COLORS.map((hl) => (
                 <button
                   key={hl.hex}
                   type="button"
-                  onClick={() => onApplyHighlight?.(hl.hex)}
+                  onClick={() => {
+                    onApplyHighlight?.(hl.hex);
+                    setShowColorPicker(false);
+                  }}
                   title={hl.name}
                   style={{
-                    width: 17,
-                    height: 17,
+                    width: 15,
+                    height: 15,
                     borderRadius: 4,
                     background: hl.hex === 'transparent' ? 'var(--sel-bar-bg)' : hl.hex,
                     border: '1.5px solid var(--sel-bar-border)',
@@ -406,7 +497,7 @@ export function CustomSelectionToolbar({
                   }}
                 >
                   {hl.hex === 'transparent' && (
-                    <span style={{ fontSize: 9, fontWeight: 700, color: '#ef4444', lineHeight: 1 }}>✕</span>
+                    <span style={{ fontSize: 8.5, fontWeight: 700, color: '#ef4444', lineHeight: 1 }}>✕</span>
                   )}
                 </button>
               ))}
