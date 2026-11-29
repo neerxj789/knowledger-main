@@ -151,12 +151,13 @@ export default function App() {
     document.documentElement.setAttribute('lang', language);
   }, [language]);
 
-  // Dynamic SEO & Social Card metadata sync (resolves absolute canonical, og:url, and og:image)
+  // Dynamic SEO & Social Card metadata sync (pinned to canonical production domain)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const origin = window.location.origin;
-    const canonicalUrl = `${origin}${window.location.pathname}`;
-    const absoluteOgImage = `${origin}/og-image.jpg`;
+    const siteOrigin = 'https://knowledger.framesbyneer.com';
+    const path = window.location.pathname === '/' ? '/' : window.location.pathname;
+    const canonicalUrl = `${siteOrigin}${path}`;
+    const absoluteOgImage = `${siteOrigin}/og-image.jpg`;
 
     const setMeta = (selector: string, content: string) => {
       const el = document.querySelector<HTMLMetaElement>(selector);
@@ -173,6 +174,8 @@ export default function App() {
 
     setMeta('meta[property="og:url"]', canonicalUrl);
     setMeta('meta[property="og:image"]', absoluteOgImage);
+    setMeta('meta[property="og:image:secure_url"]', absoluteOgImage);
+    setMeta('meta[name="twitter:url"]', canonicalUrl);
     setMeta('meta[name="twitter:image"]', absoluteOgImage);
 
     let pageTitle = 'Knowledger — Research and Write, Side by Side';

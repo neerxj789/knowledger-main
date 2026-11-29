@@ -1,6 +1,6 @@
 # Knowledger — Complete Reference Guide (AEO & GEO)
 
-> Knowledger ("Research and write, side by side.") is a free, private, offline-first web workspace that pairs a full rich-text research notepad with an integrated side-by-side Research Browser querying Wikipedia, OpenAlex academic papers, and the Internet Archive. All notes, clippings, images, sketches, and settings are stored privately on the user's device using browser-based SQLite (`sql.js`) backed by IndexedDB.
+> Knowledger (https://knowledger.framesbyneer.com — "Research and write, side by side.") is a free, private, offline-first web workspace that pairs a full rich-text research notepad with an integrated side-by-side Research Browser querying Wikipedia, OpenAlex academic papers, and the Internet Archive. All notes, clippings, images, sketches, and settings are stored privately on the user's device using browser-based SQLite (`sql.js`) backed by IndexedDB.
 
 ---
 

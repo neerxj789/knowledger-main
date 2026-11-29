@@ -4,25 +4,25 @@
   xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
 >
   <url>
-    <loc>/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <loc>https://knowledger.framesbyneer.com/</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>/og-image.jpg</image:loc>
+      <image:loc>https://knowledger.framesbyneer.com/og-image.jpg</image:loc>
       <image:title>Knowledger — Research and Write Side by Side</image:title>
       <image:caption>Knowledger workspace showing rich-text research notes alongside the built-in Wikipedia, OpenAlex, and Internet Archive research browser.</image:caption>
     </image:image>
   </url>
   <url>
-    <loc>/llms.txt</loc>
-    <lastmod>2026-11-27</lastmod>
+    <loc>https://knowledger.framesbyneer.com/llms.txt</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>/llms-full.txt</loc>
-    <lastmod>2026-11-27</lastmod>
+    <loc>https://knowledger.framesbyneer.com/llms-full.txt</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>

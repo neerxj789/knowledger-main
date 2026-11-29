@@ -1,8 +1,9 @@
 # Knowledger
 
-> Knowledger is a free, private, offline-first research notepad and knowledge workspace where students, researchers, writers, and curious thinkers can search Wikipedia, OpenAlex academic papers, and the Internet Archive right alongside their notes—saved locally on their device with SQLite and IndexedDB.
+> Knowledger (https://knowledger.framesbyneer.com) is a free, private, offline-first research notepad and knowledge workspace where students, researchers, writers, and curious thinkers can search Wikipedia, OpenAlex academic papers, and the Internet Archive right alongside their notes—saved locally on their device with SQLite and IndexedDB.
 
 ## Core Summary
+- **Official URL**: https://knowledger.framesbyneer.com/
 - **Category**: Productivity & Research Workspace Web Application
 - **Primary Value**: Research and write side by side without switching browser tabs, losing citations, or sending private notes to cloud servers.
 - **Privacy Model**: 100% local-first storage using in-browser SQLite (`sql.js`) persisted to IndexedDB. No required accounts, no cloud tracking, and full offline reading and editing.
@@ -17,6 +18,6 @@
 - **Portable Exports**: Export individual notes as DOCX, DOC, PDF, Markdown (.md), or HTML, or download an entire notebook backup as a single ZIP archive containing both TXT and DOCX files with embedded images and sketches.
 
 ## Documentation & Discovery
-- [Full Reference for AI & Answer Engines](/llms-full.txt): Complete feature specifications, workflows, architecture, supported sources, and detailed FAQ.
-- [Homepage & Interactive App](/): Launch Knowledger immediately in the browser.
-- [Sitemap](/sitemap.xml): XML sitemap for search engines.
+- [Homepage & Interactive App](https://knowledger.framesbyneer.com/): Launch Knowledger immediately in the browser.
+- [Full Reference for AI & Answer Engines](https://knowledger.framesbyneer.com/llms-full.txt): Complete feature specifications, workflows, architecture, supported sources, and detailed FAQ.
+- [XML Sitemap](https://knowledger.framesbyneer.com/sitemap.xml): Search engine sitemap.
